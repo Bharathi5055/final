@@ -875,9 +875,9 @@
       const sweep = (270 * Math.PI) / 180;
       const arcR = radius - 14;
 
-      // Track segments: teal (safe), gold (caution), crimson (danger)
-      ctx.lineWidth = 9;
-      ctx.lineCap = "round";
+      // Track segments: SAFE (0-55% teal), WARNING (55-80% gold), DANGER (80-100% crimson)
+      ctx.lineWidth = 10;
+      ctx.lineCap = "butt";
       ctx.beginPath();
       ctx.arc(0, 0, arcR, startA, startA + sweep * 0.55);
       ctx.strokeStyle = COLORS.oceanTealBright;
@@ -893,16 +893,42 @@
       ctx.strokeStyle = COLORS.vermilion;
       ctx.stroke();
 
+      // Zone tick marks every 20%
+      ctx.lineWidth = 1.6;
+      for (let t = 0; t <= 5; t++) {
+        const ta = startA + sweep * (t / 5);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ta) * (arcR - 10), Math.sin(ta) * (arcR - 10));
+        ctx.lineTo(Math.cos(ta) * (arcR + 7), Math.sin(ta) * (arcR + 7));
+        ctx.strokeStyle = "rgba(247, 238, 216, 0.72)";
+        ctx.stroke();
+      }
+
+      // Animated steam puffs when in danger zone or immediately after a mistake
+      if (pressure >= 80 || flash > 0.25) {
+        const puffs = 3;
+        for (let p = 0; p < puffs; p++) {
+          const cycle = (state.elapsed * 1.4 + p * 0.33) % 1;
+          const px = (p - 1) * 18 + Math.sin(state.elapsed * 5 + p) * 6;
+          const py = -radius - 10 - cycle * 34;
+          const pr = 6 + cycle * 12;
+          ctx.beginPath();
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(247, 238, 216, ${(1 - cycle) * 0.36})`;
+          ctx.fill();
+        }
+      }
+
       // Animated pressure needle
       const needleA = startA + sweep * (pressure / 100);
       ctx.save();
       ctx.rotate(needleA);
       ctx.beginPath();
       ctx.moveTo(-10, -3);
-      ctx.lineTo(radius - 16, 0);
+      ctx.lineTo(radius - 15, 0);
       ctx.lineTo(-10, 3);
       ctx.closePath();
-      ctx.fillStyle = pressure >= 75 || flash > 0.2 ? "#ff7b6b" : COLORS.parchment;
+      ctx.fillStyle = pressure >= 80 || flash > 0.2 ? "#ff7b6b" : pressure >= 55 ? COLORS.brassLight : COLORS.parchment;
       ctx.fill();
       ctx.restore();
 
@@ -912,12 +938,34 @@
       ctx.fillStyle = bezelGrad;
       ctx.fill();
 
+      // Determine active zone
+      const zoneLabel = pressure >= 80 ? "DANGER" : pressure >= 55 ? "WARNING" : "SAFE";
+      const zoneColor = pressure >= 80 ? "#ff9487" : pressure >= 55 ? COLORS.brassLight : "#7ae5ec";
+
       // Digital pressure readout
       ctx.font = `700 ${isHighlighted ? 16 : 13}px "Cascadia Code", Consolas, monospace`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = pressure >= 75 ? "#ff9e92" : COLORS.brassLight;
-      ctx.fillText(`${Math.round(pressure)}%`, 0, radius * 0.52);
+      ctx.fillStyle = zoneColor;
+      ctx.fillText(`${Math.round(pressure)}%`, 0, radius * 0.48);
+
+      // Clear zone status pill beneath gauge
+      const pillW = isHighlighted ? 88 : 74;
+      const pillY = radius + 24;
+      this._roundRect(ctx, -pillW / 2, pillY - 11, pillW, 22, 11);
+      ctx.fillStyle = pressure >= 80
+        ? "rgba(201, 76, 62, 0.88)"
+        : pressure >= 55
+          ? "rgba(212, 168, 75, 0.28)"
+          : "rgba(29, 122, 132, 0.34)";
+      ctx.fill();
+      ctx.strokeStyle = zoneColor;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = pressure >= 80 ? "#fff5f3" : zoneColor;
+      ctx.fillText(zoneLabel, 0, pillY + 0.5);
 
       // Label above gauge
       ctx.font = '700 13px Georgia, serif';

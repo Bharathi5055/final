@@ -228,6 +228,7 @@
       if (this.challengeIndex + 1 >= this.currentLevel.challenges.length) return false;
       this.challengeIndex += 1;
       this.challengeMistakes = 0;
+      this.releasePressure();
       const ch = this.getActiveChallenge();
       this.abacus.setValue(ch ? ch.startValue || 0 : 0);
       this._transitioningChallenge = false;
@@ -556,8 +557,15 @@
       ) {
         this.levelElapsed += dt;
         this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+        // Low-time urgency gently elevates boiler pressure into warning/danger zones
+        if (this.timeRemaining > 0 && this.timeRemaining <= 15 && this.targetPressure < 82) {
+          this.targetPressure = Math.min(82, this.targetPressure + dt * 2.5);
+        }
         if (this.timeRemaining <= 0) {
           this.timeoutTriggered = true;
+          this.targetPressure = 100;
+          this.pressureShake = 1;
+          this.pressureFlash = 1;
           this.audio.playPressureWarning();
           this._syncHud(true);
           if (typeof this.ui.onTimeout === "function") {
