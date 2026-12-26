@@ -390,9 +390,10 @@
       }
 
       engine.loadLevel(level, snapshot);
+      const exprText = level.expression ? `${level.expression} = ?` : formatAbacus(level.targetAbacus);
       hudLevelName.textContent = `Voyage ${level.id} · ${level.title}`;
-      objTargetBearing.textContent = `Target: ${formatBearing(level.targetBearing, level.targetCardinal)}`;
-      objTargetAbacus.textContent = `Target: ${formatAbacus(level.targetAbacus)}`;
+      objTargetBearing.textContent = `Course: ${formatBearing(level.targetBearing, level.targetCardinal)}`;
+      objTargetAbacus.textContent = `Solve: ${exprText}`;
 
       navHistory = [STATES.MENU, STATES.LEVEL_SELECT];
       settingsOpen = false;
@@ -550,6 +551,12 @@
         chipAbacus.classList.toggle("matched", Boolean(data.abacusMatch));
         objTargetBearing.classList.toggle("matched", Boolean(data.bearingMatch));
         objTargetAbacus.classList.toggle("matched", Boolean(data.abacusMatch));
+
+        if (data.level && data.level.expression) {
+          objTargetAbacus.textContent = data.abacusMatch
+            ? `${data.level.expression} = ${data.level.targetAbacus} ✓`
+            : `Solve: ${data.level.expression}`;
+        }
       },
       onVictory: handleVictory,
       onToggleMute: toggleSound,
@@ -566,8 +573,10 @@
     const initialLevel = getLevelById(progress.lastLevelId || 1);
     engine.loadLevel(initialLevel, progress.inProgress[initialLevel.id] || null);
     hudLevelName.textContent = `Voyage ${initialLevel.id} · ${initialLevel.title}`;
-    objTargetBearing.textContent = `Target: ${formatBearing(initialLevel.targetBearing, initialLevel.targetCardinal)}`;
-    objTargetAbacus.textContent = `Target: ${formatAbacus(initialLevel.targetAbacus)}`;
+    objTargetBearing.textContent = `Course: ${formatBearing(initialLevel.targetBearing, initialLevel.targetCardinal)}`;
+    objTargetAbacus.textContent = initialLevel.expression
+      ? `Solve: ${initialLevel.expression}`
+      : `Target: ${formatAbacus(initialLevel.targetAbacus)}`;
 
     // Wire Home buttons
     btnPlay.addEventListener("click", function () {

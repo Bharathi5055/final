@@ -152,7 +152,21 @@
 
     isAbacusMatched() {
       if (!this.currentLevel) return false;
-      return this.abacus.getValue() === this.currentLevel.targetAbacus;
+      const target = this.getExpectedAnswer();
+      return this.abacus.validateAgainst(target).isExactMatch;
+    }
+
+    getExpectedAnswer() {
+      if (!this.currentLevel) return 0;
+      if (this.currentLevel.expression && CompassAbacus.MathEngine) {
+        const evaluated = CompassAbacus.MathEngine.evaluateExpression(this.currentLevel.expression);
+        if (evaluated.valid) return evaluated.value;
+      }
+      return this.currentLevel.targetAbacus;
+    }
+
+    getValidationState() {
+      return this.abacus.validateAgainst(this.getExpectedAnswer());
     }
 
     resetInstruments() {

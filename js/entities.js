@@ -7,6 +7,7 @@
 
   const CompassAbacus = (root.CompassAbacus = root.CompassAbacus || {});
   const { COMPASS, ABACUS } = CompassAbacus.Config;
+  const MathEngine = CompassAbacus.MathEngine;
 
   function normalizeAngleDeg(deg) {
     let a = deg % 360;
@@ -121,15 +122,20 @@
     }
 
     getRodDigit(rod) {
-      return (rod.heavenActive ? 5 : 0) + rod.earthActiveCount;
+      return MathEngine ? MathEngine.beadStateToDigit(rod) : (rod.heavenActive ? 5 : 0) + rod.earthActiveCount;
     }
 
     setRodDigit(rodIndex, value) {
       const rod = this.rods[rodIndex];
       if (!rod) return;
-      const v = ((value % 10) + 10) % 10;
-      rod.heavenActive = v >= 5;
-      rod.earthActiveCount = v % 5;
+      const beadState = MathEngine
+        ? MathEngine.digitToBeadState(value)
+        : {
+            heavenActive: ((value % 10) + 10) % 10 >= 5,
+            earthActiveCount: ((value % 10) + 10) % 10 % 5
+          };
+      rod.heavenActive = beadState.heavenActive;
+      rod.earthActiveCount = beadState.earthActiveCount;
     }
 
     incrementRod(rodIndex) {
@@ -140,6 +146,9 @@
     }
 
     getValue() {
+      if (MathEngine) {
+        return MathEngine.computeFromRods(this.rods).total;
+      }
       let total = 0;
       for (let i = 0; i < this.rods.length; i++) {
         total = total * 10 + this.getRodDigit(this.rods[i]);
@@ -148,11 +157,54 @@
     }
 
     setValue(value) {
+      if (MathEngine) {
+        const states = MathEngine.decomposeToBeads(value, this.rodCount);
+        for (let i = 0; i < this.rodCount; i++) {
+          this.rods[i].heavenActive = states[i].heavenActive;
+          this.rods[i].earthActiveCount = states[i].earthActiveCount;
+        }
+        return;
+      }
       let v = Math.max(0, Math.min(99999, Math.floor(Number(value) || 0)));
       for (let i = this.rods.length - 1; i >= 0; i--) {
         this.setRodDigit(i, v % 10);
         v = Math.floor(v / 10);
       }
+    }
+
+    addValue(delta) {
+      if (!MathEngine) {
+        this.setValue(this.getValue() + delta);
+        return { result: this.getValue(), carries: [], overflow: false };
+      }
+      const res = MathEngine.add(this.getValue(), delta, this.rodCount);
+      this.setValue(res.result);
+      return res;
+    }
+
+    subtractValue(delta) {
+      if (!MathEngine) {
+        this.setValue(Math.max(0, this.getValue() - delta));
+        return { result: this.getValue(), borrows: [], underflow: false };
+      }
+      const res = MathEngine.subtract(this.getValue(), delta, this.rodCount);
+      this.setValue(res.result);
+      return res;
+    }
+
+    validateAgainst(targetValue) {
+      if (!MathEngine) {
+        const actual = this.getValue();
+        return {
+          isExactMatch: actual === targetValue,
+          actualValue: actual,
+          targetValue: targetValue,
+          difference: targetValue - actual,
+          columnMatches: this.rods.map(() => actual === targetValue),
+          hint: actual === targetValue ? "Exact match!" : ""
+        };
+      }
+      return MathEngine.validateAnswer(this.rods, targetValue);
     }
 
     getFormattedValue() {
