@@ -11,6 +11,7 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.volume = 0.75;
       this.lastTickTime = 0;
     }
 
@@ -30,6 +31,12 @@
       }
     }
 
+    setVolume(value) {
+      const clamped = Math.max(0, Math.min(1, Number(value)));
+      this.volume = Number.isFinite(clamped) ? clamped : 0.75;
+      return this.volume;
+    }
+
     setMuted(muted) {
       this.muted = Boolean(muted);
       return this.muted;
@@ -41,7 +48,7 @@
     }
 
     playBeadClick(isHeaven) {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || !this.ctx || this.volume <= 0) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -49,7 +56,7 @@
       osc.frequency.setValueAtTime(isHeaven ? 520 : 380, now);
       osc.frequency.exponentialRampToValueAtTime(isHeaven ? 240 : 170, now + 0.045);
 
-      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.setValueAtTime(0.14 * this.volume, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
 
       osc.connect(gain);
@@ -59,7 +66,7 @@
     }
 
     playCompassTick() {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || !this.ctx || this.volume <= 0) return;
       const now = this.ctx.currentTime;
       if (now - this.lastTickTime < 0.06) return;
       this.lastTickTime = now;
@@ -70,7 +77,7 @@
       osc.frequency.setValueAtTime(880, now);
       osc.frequency.exponentialRampToValueAtTime(420, now + 0.025);
 
-      gain.gain.setValueAtTime(0.035, now);
+      gain.gain.setValueAtTime(0.048 * this.volume, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
 
       osc.connect(gain);
@@ -80,7 +87,7 @@
     }
 
     playResetChime() {
-      if (this.muted || !this.ctx) return;
+      if (this.muted || !this.ctx || this.volume <= 0) return;
       const now = this.ctx.currentTime;
       const notes = [440, 554.37, 659.25];
       notes.forEach((freq, idx) => {
@@ -90,7 +97,7 @@
         osc.type = "sine";
         osc.frequency.setValueAtTime(freq, start);
 
-        gain.gain.setValueAtTime(0.06, start);
+        gain.gain.setValueAtTime(0.08 * this.volume, start);
         gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
 
         osc.connect(gain);

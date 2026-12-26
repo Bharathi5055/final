@@ -35,6 +35,9 @@
         <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound" aria-pressed="false">
           <span id="mute-icon">♪</span>
         </button>
+        <button id="btn-hud-settings" class="icon-btn" type="button" title="Settings" aria-label="Open Settings">
+          <span>⚙</span>
+        </button>
         <button id="btn-fullscreen" class="icon-btn" type="button" title="Toggle Fullscreen (F)" aria-label="Toggle Fullscreen">
           <span id="fs-icon">⛶</span>
         </button>
@@ -59,22 +62,105 @@
       </div>
     </footer>
 
-    <!-- Main Menu Overlay -->
-    <section id="screen-menu" class="overlay-screen" aria-labelledby="menu-title">
-      <div class="menu-panel">
-        <div class="eyebrow">Maritime Navigation &amp; Calculation</div>
+    <!-- Attractive Nautical Home Screen -->
+    <section id="screen-menu" class="overlay-screen home-screen" aria-labelledby="menu-title">
+      <div class="home-corner-controls">
+        <button id="btn-menu-sound" class="pill-control" type="button" aria-pressed="false" aria-label="Toggle Sound">
+          <span id="menu-sound-icon" class="pill-icon" aria-hidden="true">🔊</span>
+          <span id="menu-sound-label">Sound: On</span>
+        </button>
+        <button id="btn-menu-settings-top" class="pill-control" type="button" aria-label="Open Settings">
+          <span class="pill-icon" aria-hidden="true">⚙</span>
+          <span>Settings</span>
+        </button>
+      </div>
+
+      <div class="home-hero">
+        <!-- Animated Nautical Compass Emblem -->
+        <div class="hero-compass" aria-hidden="true">
+          <svg class="hero-compass-svg" viewBox="0 0 240 240" width="210" height="210">
+            <defs>
+              <linearGradient id="goldBezel" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f8e4a4" />
+                <stop offset="50%" stop-color="#d4a84b" />
+                <stop offset="100%" stop-color="#7c5a1a" />
+              </linearGradient>
+              <radialGradient id="creamDial" cx="44%" cy="38%" r="60%">
+                <stop offset="0%" stop-color="#fffaf0" />
+                <stop offset="68%" stop-color="#f2e4c2" />
+                <stop offset="100%" stop-color="#cbb282" />
+              </radialGradient>
+            </defs>
+
+            <!-- Outer brass bezel -->
+            <circle cx="120" cy="120" r="110" fill="url(#goldBezel)" />
+            <circle cx="120" cy="120" r="97" fill="#0d2b43" stroke="#2ea9b3" stroke-width="2" />
+            <circle cx="120" cy="120" r="90" fill="url(#creamDial)" />
+
+            <!-- Slowly rotating compass rose card -->
+            <g class="compass-rose-spin">
+              <circle cx="120" cy="120" r="78" fill="none" stroke="#1d7a84" stroke-opacity="0.38" stroke-width="1.5" />
+              <!-- Intercardinal points -->
+              <polygon points="120,52 130,120 120,120" fill="#d4a84b" transform="rotate(45 120 120)" />
+              <polygon points="120,52 110,120 120,120" fill="#1d7a84" transform="rotate(45 120 120)" />
+              <polygon points="120,52 130,120 120,120" fill="#d4a84b" transform="rotate(135 120 120)" />
+              <polygon points="120,52 110,120 120,120" fill="#1d7a84" transform="rotate(135 120 120)" />
+              <polygon points="120,52 130,120 120,120" fill="#d4a84b" transform="rotate(225 120 120)" />
+              <polygon points="120,52 110,120 120,120" fill="#1d7a84" transform="rotate(225 120 120)" />
+              <polygon points="120,52 130,120 120,120" fill="#d4a84b" transform="rotate(315 120 120)" />
+              <polygon points="120,52 110,120 120,120" fill="#1d7a84" transform="rotate(315 120 120)" />
+
+              <!-- Cardinal star points -->
+              <polygon points="120,38 134,120 120,120" fill="#c94c3e" />
+              <polygon points="120,38 106,120 120,120" fill="#8f2f24" />
+              <polygon points="120,202 134,120 120,120" fill="#133252" />
+              <polygon points="120,202 106,120 120,120" fill="#091b2e" />
+              <polygon points="202,120 120,134 120,120" fill="#133252" />
+              <polygon points="202,120 120,106 120,120" fill="#091b2e" />
+              <polygon points="38,120 120,134 120,120" fill="#133252" />
+              <polygon points="38,120 120,106 120,120" fill="#091b2e" />
+
+              <!-- Cardinal letters -->
+              <text x="120" y="29" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="700" fill="#c94c3e">N</text>
+              <text x="120" y="220" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-weight="700" fill="#162436">S</text>
+              <text x="215" y="126" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-weight="700" fill="#162436">E</text>
+              <text x="25" y="126" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-weight="700" fill="#162436">W</text>
+            </g>
+
+            <!-- Gently oscillating magnetic needle -->
+            <g class="compass-needle-sway">
+              <polygon points="120,44 129,120 120,120" fill="#e06453" />
+              <polygon points="120,44 111,120 120,120" fill="#b3382a" />
+              <polygon points="120,186 129,120 120,120" fill="#2c5a7a" />
+              <polygon points="120,186 111,120 120,120" fill="#091b2e" />
+            </g>
+
+            <!-- Center brass pivot cap -->
+            <circle cx="120" cy="120" r="13" fill="url(#goldBezel)" />
+            <circle cx="120" cy="120" r="6" fill="#091b2e" />
+            <circle cx="118" cy="118" r="2" fill="#f8e4a4" />
+
+            <!-- Top lubber triangle -->
+            <polygon points="120,18 111,5 129,5" fill="#c94c3e" stroke="#f8e4a4" stroke-width="1.5" />
+          </svg>
+        </div>
+
+        <div class="eyebrow">Nautical Navigation &amp; Calculation</div>
         <h1 id="menu-title" class="game-title">
-          COMPASS<br><span>ABACUS</span>
+          COMPASS <span>ABACUS</span>
         </h1>
         <p class="menu-subtitle">
-          Read the ocean charts, align the brass needle, and reckon your voyage upon the golden beads.
+          Read the ocean charts, guide the golden needle, and master the mariner’s abacus.
         </p>
-        <div class="menu-actions">
-          <button id="btn-play" class="btn btn-primary" type="button">Set Sail</button>
-          <button id="btn-how" class="btn btn-secondary" type="button">Navigator's Guide</button>
-        </div>
+
+        <nav class="home-actions" aria-label="Main Menu">
+          <button id="btn-play" class="btn btn-primary btn-lg" type="button">Play</button>
+          <button id="btn-how" class="btn btn-secondary btn-lg" type="button">Instructions</button>
+          <button id="btn-settings" class="btn btn-ghost btn-lg" type="button">Settings</button>
+        </nav>
+
         <div class="menu-meta">
-          <span id="status-badge" class="status-badge">Nautical Chart IV · Desktop 2D</span>
+          <span class="status-badge">Chart No. IV · Full-Screen 2D Edition</span>
         </div>
       </div>
     </section>
@@ -82,36 +168,95 @@
     <!-- Pause Overlay -->
     <section id="screen-pause" class="overlay-screen hidden" aria-labelledby="pause-title">
       <div class="modal-panel">
-        <h2 id="pause-title" class="modal-title">Paused</h2>
-        <p class="modal-text">Your compass bearing and abacus state are preserved.</p>
-        <div class="modal-actions">
-          <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
-          <button id="btn-pause-how" class="btn btn-secondary" type="button">How to Play</button>
-          <button id="btn-main-menu" class="btn btn-ghost" type="button">Main Menu</button>
+        <h2 id="pause-title" class="modal-title">Voyage Paused</h2>
+        <p class="modal-text">Your compass bearing and abacus beads remain securely plotted.</p>
+        <div class="modal-actions modal-stack">
+          <button id="btn-resume" class="btn btn-primary btn-lg" type="button">Resume</button>
+          <button id="btn-pause-settings" class="btn btn-secondary btn-lg" type="button">Settings</button>
+          <button id="btn-pause-how" class="btn btn-secondary btn-lg" type="button">Instructions</button>
+          <button id="btn-main-menu" class="btn btn-ghost btn-lg" type="button">Home Screen</button>
         </div>
       </div>
     </section>
 
-    <!-- How To Play Overlay -->
+    <!-- Instructions Overlay -->
     <section id="screen-how" class="overlay-screen hidden" aria-labelledby="how-title">
       <div class="modal-panel modal-wide">
-        <h2 id="how-title" class="modal-title">How to Play</h2>
+        <h2 id="how-title" class="modal-title">Instructions</h2>
         <div class="how-grid">
           <div class="how-card">
-            <h3>Brass Compass</h3>
-            <p>Rotate the compass dial with <kbd>A</kbd>/<kbd>D</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, or by clicking and dragging directly on the compass rose.</p>
+            <h3>Binnacle Compass</h3>
+            <p>Rotate the brass compass card with <kbd>A</kbd> / <kbd>D</kbd>, <kbd>←</kbd> / <kbd>→</kbd>, or by dragging directly on the compass rose.</p>
           </div>
           <div class="how-card">
-            <h3>Soroban Abacus</h3>
-            <p>Click any bead on the 5-rod abacus to slide it toward or away from the reckoning beam. Heaven beads count as 5; earth beads count as 1.</p>
+            <h3>Mariner’s Abacus</h3>
+            <p>Click any bead on the 5-rod abacus to slide it toward or away from the reckoning beam. Upper beads count as 5; lower beads count as 1.</p>
           </div>
           <div class="how-card">
-            <h3>Shortcuts</h3>
-            <p>Use <kbd>1</kbd>–<kbd>5</kbd> to increment each rod, <kbd>R</kbd> to zero both instruments, <kbd>M</kbd> to toggle sound, <kbd>F</kbd> for fullscreen, and <kbd>Esc</kbd> to pause.</p>
+            <h3>Quick Controls</h3>
+            <p>Press <kbd>1</kbd>–<kbd>5</kbd> to step each rod, <kbd>R</kbd> to reset both instruments, <kbd>M</kbd> to toggle sound, <kbd>F</kbd> for fullscreen, and <kbd>Esc</kbd> to pause.</p>
           </div>
         </div>
         <div class="modal-actions">
-          <button id="btn-how-close" class="btn btn-primary" type="button">Got It</button>
+          <button id="btn-how-close" class="btn btn-primary btn-lg" type="button">Got It</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings Overlay -->
+    <section id="screen-settings" class="overlay-screen hidden" aria-labelledby="settings-title">
+      <div class="modal-panel modal-settings">
+        <h2 id="settings-title" class="modal-title">Settings</h2>
+        <p class="modal-text">Customize audio, compass handling, and chart display.</p>
+
+        <div class="settings-list">
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">Sound Effects</span>
+              <span class="setting-desc">Bead clicks, compass ticks, and chimes</span>
+            </div>
+            <button id="setting-sound-toggle" class="toggle-btn" type="button" aria-pressed="true">On</button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="setting-volume" class="setting-label">Volume</label>
+              <span id="setting-volume-value" class="setting-desc">75%</span>
+            </div>
+            <input id="setting-volume" class="gold-slider" type="range" min="0" max="100" step="5" value="75">
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">Compass Turn Speed</span>
+              <span class="setting-desc">Keyboard rotation responsiveness</span>
+            </div>
+            <div class="segmented" role="group" aria-label="Compass Turn Speed">
+              <button class="seg-btn" type="button" data-speed="0.7">Slow</button>
+              <button class="seg-btn active" type="button" data-speed="1">Normal</button>
+              <button class="seg-btn" type="button" data-speed="1.5">Fast</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">Ocean Chart Grid</span>
+              <span class="setting-desc">Show latitude, longitude, and rhumb lines</span>
+            </div>
+            <button id="setting-grid-toggle" class="toggle-btn" type="button" aria-pressed="true">Shown</button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">Control Hints Bar</span>
+              <span class="setting-desc">Display keyboard shortcuts during play</span>
+            </div>
+            <button id="setting-hints-toggle" class="toggle-btn" type="button" aria-pressed="true">Shown</button>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-settings-close" class="btn btn-primary btn-lg" type="button">Done</button>
         </div>
       </div>
     </section>

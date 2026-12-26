@@ -51,17 +51,20 @@
 
     render(state) {
       const ctx = this.ctx;
+      const showGrid = !state.settings || state.settings.showChartGrid !== false;
       ctx.save();
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
       // 1. Full-viewport deep navy & ocean teal bathymetric backdrop
-      this._drawOceanBackdrop(ctx, state.elapsed);
+      this._drawOceanBackdrop(ctx, state.elapsed, showGrid);
 
       // 2. Transform into logical 1920x1080 desktop navigation chart stage
       ctx.translate(this.offsetX, this.offsetY);
       ctx.scale(this.scale, this.scale);
 
-      this._drawRhumbLines(ctx);
+      if (showGrid) {
+        this._drawRhumbLines(ctx);
+      }
       this._drawOceanMapFeatures(ctx, state.elapsed);
       this._drawAuxiliaryMapRose(ctx, 182, 224, 72, state.elapsed * 0.02);
       this._drawAuxiliaryMapRose(ctx, 1738, 868, 62, -state.elapsed * 0.015);
@@ -77,7 +80,7 @@
       ctx.restore();
     }
 
-    _drawOceanBackdrop(ctx, elapsed) {
+    _drawOceanBackdrop(ctx, elapsed, showGrid) {
       const w = this.viewportWidth;
       const h = this.viewportHeight;
 
@@ -107,6 +110,8 @@
         ctx.stroke();
       }
       ctx.restore();
+
+      if (!showGrid) return;
 
       // Subtle latitude / longitude graticule across full viewport
       ctx.save();

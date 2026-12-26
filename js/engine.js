@@ -18,6 +18,12 @@
       this.abacus = new CompassAbacus.AbacusEntity();
 
       this.state = STATES.MENU;
+      this.modalOpen = false;
+      this.settings = {
+        compassSpeedMultiplier: 1,
+        showChartGrid: true,
+        showHints: true
+      };
       this.elapsed = 0;
       this.lastTimestamp = 0;
       this.rafId = null;
@@ -57,6 +63,19 @@
       if (typeof this.ui.onStateChange === "function") {
         this.ui.onStateChange(nextState);
       }
+    }
+
+    setModalOpen(isOpen) {
+      this.modalOpen = Boolean(isOpen);
+      if (this.modalOpen) {
+        this.keys.clear();
+        this.compass.isDragging = false;
+      }
+    }
+
+    updateSettings(partial) {
+      if (!partial) return;
+      Object.assign(this.settings, partial);
     }
 
     resetInstruments() {
@@ -101,6 +120,11 @@
         return;
       }
       if (key === "escape" || key === "p") {
+        if (this.modalOpen && key === "escape") {
+          if (typeof this.ui.onCloseModal === "function") this.ui.onCloseModal();
+          return;
+        }
+        if (this.modalOpen) return;
         if (this.state === STATES.PLAYING) {
           this.setState(STATES.PAUSED);
         } else if (this.state === STATES.PAUSED) {
@@ -109,7 +133,7 @@
         return;
       }
 
-      if (this.state !== STATES.PLAYING) return;
+      if (this.state !== STATES.PLAYING || this.modalOpen) return;
 
       if (key === "r") {
         this.resetInstruments();
@@ -198,12 +222,13 @@
       if (this.state === STATES.MENU) {
         // Gentle idle drift on the title screen
         this.compass.rotateBy(dt * 8);
-      } else if (this.state === STATES.PLAYING) {
+      } else if (this.state === STATES.PLAYING && !this.modalOpen) {
         let dir = 0;
         if (this.keys.has("arrowleft") || this.keys.has("a")) dir -= 1;
         if (this.keys.has("arrowright") || this.keys.has("d")) dir += 1;
         if (dir !== 0) {
-          this.compass.rotateBy(dir * COMPASS.KEY_ROTATE_SPEED_DEG * dt);
+          const speed = COMPASS.KEY_ROTATE_SPEED_DEG * (this.settings.compassSpeedMultiplier || 1);
+          this.compass.rotateBy(dir * speed * dt);
         }
       }
 
@@ -241,7 +266,8 @@
         elapsed: this.elapsed,
         compass: this.compass,
         abacus: this.abacus,
-        state: this.state
+        state: this.state,
+        settings: this.settings
       });
 
       this.rafId = root.requestAnimationFrame(this._loop);
