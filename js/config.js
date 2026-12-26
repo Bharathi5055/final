@@ -300,9 +300,10 @@
       },
       {
         id: 9,
-        title: "Maelstrom Gate",
-        subtitle: "Precision Tide Reckoning",
+        title: "Advanced Calculation Puzzles",
+        subtitle: "Carries, Borrows & Pressure",
         difficulty: "Hard",
+        usePressureGauge: true,
         targetBearing: 210,
         targetCardinal: "SW",
         targetAbacus: 9518,
@@ -311,8 +312,8 @@
         challenges: [
           {
             id: "9-1",
-            title: "Vortex Depth",
-            instruction: "Start at 12400. Subtract 2882 to find the safe ridge depth.",
+            title: "Vortex Depth Ledger",
+            instruction: "Multi-column borrow under pressure! Start at 12400, subtract 2882 to reach 9518, and set course 210° SW.",
             startValue: 12400,
             expression: "12400 - 2882",
             answer: 9518,
@@ -321,8 +322,8 @@
           },
           {
             id: "9-2",
-            title: "Double Current",
-            instruction: "Start at 6125. Add 1940, then subtract 1355 for cross-currents.",
+            title: "Cross-Current Balance",
+            instruction: "Start at 6125. Add 1940, subtract 1355 for cross-currents, and hold course 195° S.",
             startValue: 6125,
             expression: "6125 + 1940 - 1355",
             answer: 6710,
@@ -333,9 +334,11 @@
       },
       {
         id: 10,
-        title: "Cartographer’s Crown",
-        subtitle: "Master Navigator’s Trial",
+        title: "Final Master Navigator Challenge",
+        subtitle: "All Mechanics Combined",
         difficulty: "Master",
+        usePressureGauge: true,
+        useDeclinationStorm: true,
         targetBearing: 45,
         targetCardinal: "NE",
         targetAbacus: 12345,
@@ -344,23 +347,25 @@
         challenges: [
           {
             id: "10-1",
-            title: "Meridian Sum",
-            instruction: "Start at 8765. Add 4580, then subtract 1000 to lock the royal chart.",
+            title: "Meridian Sum in the Squall",
+            instruction: "Storm (+10° E) & Pressure active! Start at 8765, compute 8765 + 4580 - 1000, and steer 045° NE.",
             startValue: 8765,
             expression: "8765 + 4580 - 1000",
             answer: 12345,
             targetBearing: 45,
-            targetCardinal: "NE"
+            targetCardinal: "NE",
+            declinationDeg: 10
           },
           {
             id: "10-2",
-            title: "Grand Expedition",
-            instruction: "Start at 25400. Subtract 9680, then add 4325 for the final fleet ledger.",
+            title: "Grand Fleet Finale",
+            instruction: "Final trial (-15° W)! Start at 25400, compute 25400 - 9680 + 4325, and align 350° N to win!",
             startValue: 25400,
             expression: "25400 - 9680 + 4325",
             answer: 20045,
             targetBearing: 350,
-            targetCardinal: "N"
+            targetCardinal: "N",
+            declinationDeg: -15
           }
         ]
       }
