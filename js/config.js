@@ -32,67 +32,67 @@
     LEVELS: Object.freeze([
       {
         id: 1,
-        title: "Harbor Watch",
-        subtitle: "Calm Morning Departure",
+        title: "Basic Abacus Introduction",
+        subtitle: "Learn 1-Beads & 5-Beads",
         difficulty: "Easy",
         targetBearing: 0,
         targetCardinal: "N",
-        targetAbacus: 15,
+        targetAbacus: 4,
         toleranceDeg: 6,
         parSeconds: 45,
         challenges: [
           {
             id: "1-1",
-            title: "Anchor Lines",
-            instruction: "Start at 8 on the abacus. Add 7 coils of rope to ready the ship.",
-            startValue: 8,
-            expression: "8 + 7",
-            answer: 15,
+            title: "Counting Lower Beads",
+            instruction: "Slide 4 lower cream beads UP toward the gold bar in the Ones (1) column to make 4.",
+            startValue: 0,
+            expression: "0 + 4",
+            answer: 4,
             targetBearing: 0,
             targetCardinal: "N"
           },
           {
             id: "1-2",
-            title: "Lantern Count",
-            instruction: "Start at 19 lanterns. Subtract 6 extinguished lanterns for dawn watch.",
-            startValue: 19,
-            expression: "19 - 6",
-            answer: 13,
-            targetBearing: 30,
-            targetCardinal: "NE"
+            title: "Meet the Five Bead",
+            instruction: "Pull the upper teal 5-bead DOWN and slide 2 lower beads UP in the Ones (1) column to make 7.",
+            startValue: 0,
+            expression: "5 + 2",
+            answer: 7,
+            targetBearing: 0,
+            targetCardinal: "N"
           }
         ]
       },
       {
         id: 2,
-        title: "Lighthouse Point",
-        subtitle: "Coastal Marker Check",
+        title: "Simple Addition",
+        subtitle: "Add Ones & Tens",
         difficulty: "Easy",
         targetBearing: 90,
         targetCardinal: "E",
-        targetAbacus: 42,
+        targetAbacus: 8,
         toleranceDeg: 6,
         parSeconds: 50,
         challenges: [
           {
             id: "2-1",
-            title: "Buoy Tally",
-            instruction: "Begin at 24 buoys. Add 18 more sighted past the headland.",
-            startValue: 24,
-            expression: "24 + 18",
-            answer: 42,
+            title: "Calm Harbor Sum",
+            instruction: "Start at 3 in the Ones (1) column. Pull the upper 5-bead DOWN to add 5 and reach 8.",
+            startValue: 3,
+            expression: "3 + 5",
+            answer: 8,
             targetBearing: 90,
             targetCardinal: "E"
           },
           {
             id: "2-2",
-            title: "Signal Flags",
-            instruction: "Start with 56 flags. Subtract 14 stowed in the locker.",
-            startValue: 56,
-            expression: "56 - 14",
-            answer: 42,
-            targetBearing: 60,
-            targetCardinal: "NE"
+            title: "Two-Digit Add",
+            instruction: "Start at 12 (1 ten, 2 ones). Add 7 ones by sliding the 5-bead and 2 lower beads to make 19.",
+            startValue: 12,
+            expression: "12 + 7",
+            answer: 19,
+            targetBearing: 90,
+            targetCardinal: "E"
           }
         ]
       },

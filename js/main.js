@@ -71,6 +71,8 @@
     const hudTimer = byId("hud-timer");
     const objTargetBearing = byId("obj-target-bearing");
     const objTargetAbacus = byId("obj-target-abacus");
+    const objLiveFeedback = byId("obj-live-feedback");
+    const btnCheckAnswer = byId("btn-check-answer");
     const challengeToast = byId("challenge-toast");
     let toastTimer = null;
 
@@ -386,12 +388,18 @@
     function syncObjectiveBanner(level, ch, chIdx, bearingMatch, abacusMatch) {
       if (!level || !ch) return;
       const totalCh = Array.isArray(level.challenges) ? level.challenges.length : 1;
-      hudLevelName.textContent = `Voyage ${level.id} · ${level.title} (Ch. ${chIdx + 1}/${totalCh})`;
+      hudLevelName.textContent = `Level ${level.id}: ${level.title} (${chIdx + 1}/${totalCh})`;
       hudInstruction.textContent = ch.instruction || "";
       objTargetBearing.textContent = `Course: ${formatBearing(ch.targetBearing, ch.targetCardinal)}${bearingMatch ? " ✓" : ""}`;
       objTargetAbacus.textContent = abacusMatch
         ? `${ch.expression} = ${ch.answer} ✓`
         : `Solve: ${ch.expression}`;
+
+      if (objLiveFeedback) {
+        const val = engine.getValidationState();
+        objLiveFeedback.textContent = val.isExactMatch ? "✓ Exact Match!" : val.hint;
+        objLiveFeedback.classList.toggle("correct", Boolean(val.isExactMatch));
+      }
     }
 
     function showChallengeToast(text) {
@@ -567,7 +575,9 @@
         saveProgress();
       },
       onChallengeComplete: function (info) {
-        showChallengeToast(`Challenge ${info.challengeIndex + 1} Complete! Starting Challenge ${info.challengeIndex + 2}…`);
+        const ch = info.challenge;
+        const eqText = ch ? `${ch.expression} = ${ch.answer}` : "";
+        showChallengeToast(`✓ Correct! ${eqText} — Starting Challenge ${info.challengeIndex + 2}…`);
         setTimeout(function () {
           if (engine.state === STATES.PLAYING && engine.currentLevel && engine.currentLevel.id === info.level.id) {
             engine.advanceToNextChallenge();
@@ -691,6 +701,25 @@
       audio.unlock();
       engine.resetInstruments();
     });
+
+    if (btnCheckAnswer) {
+      btnCheckAnswer.addEventListener("click", function () {
+        audio.unlock();
+        const val = engine.getValidationState();
+        const bearingOk = engine.isBearingMatched();
+        if (val.isExactMatch && bearingOk) {
+          showChallengeToast("✓ Exact Match! Course & Abacus Confirmed!");
+          engine.checkVictory();
+        } else if (val.isExactMatch && !bearingOk) {
+          const ch = engine.getActiveChallenge();
+          audio.playCompassTick();
+          showChallengeToast(`Abacus correct! Rotate compass to ${formatBearing(ch.targetBearing, ch.targetCardinal)}.`);
+        } else {
+          audio.playBeadClick(false);
+          showChallengeToast(`Current: ${val.actualValue} · Hint: ${val.hint}`);
+        }
+      });
+    }
     btnMute.addEventListener("click", toggleSound);
     btnHudSettings.addEventListener("click", function () {
       audio.unlock();
