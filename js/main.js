@@ -117,6 +117,7 @@
     // Pause controls
     const pauseLevelInfo = byId("pause-level-info");
     const btnResume = byId("btn-resume");
+    const btnPauseRestart = byId("btn-pause-restart");
     const btnPauseLevels = byId("btn-pause-levels");
     const btnPauseHow = byId("btn-pause-how");
     const btnPauseSettings = byId("btn-pause-settings");
@@ -527,14 +528,30 @@
 
     function toggleFullscreen() {
       const app = byId("app");
+      const fsIcon = byId("fs-icon");
       if (!document.fullscreenElement) {
         if (app.requestFullscreen) {
-          app.requestFullscreen().catch(function () {});
+          app.requestFullscreen()
+            .then(function () {
+              if (fsIcon) fsIcon.textContent = "⤢";
+            })
+            .catch(function () {});
         }
       } else if (document.exitFullscreen) {
-        document.exitFullscreen().catch(function () {});
+        document.exitFullscreen()
+          .then(function () {
+            if (fsIcon) fsIcon.textContent = "⛶";
+          })
+          .catch(function () {});
       }
     }
+
+    document.addEventListener("fullscreenchange", function () {
+      const fsIcon = byId("fs-icon");
+      if (fsIcon) {
+        fsIcon.textContent = document.fullscreenElement ? "⤢" : "⛶";
+      }
+    });
 
     function toggleSound() {
       audio.unlock();
@@ -547,6 +564,7 @@
     }
 
     function handleVictory(info) {
+      audio.playVictoryFanfare();
       const level = info.level;
       lastCompletedLevelId = level.id;
 
@@ -711,8 +729,17 @@
     // Wire Pause buttons
     btnResume.addEventListener("click", function () {
       audio.unlock();
+      audio.playUiClick();
       navigateTo(STATES.PLAYING, { skipHistory: true });
     });
+    if (btnPauseRestart) {
+      btnPauseRestart.addEventListener("click", function () {
+        audio.unlock();
+        audio.playResetChime();
+        const levelId = engine.currentLevel ? engine.currentLevel.id : 1;
+        startLevel(levelId, false);
+      });
+    }
     btnPauseLevels.addEventListener("click", function () {
       navigateTo(STATES.LEVEL_SELECT);
     });
