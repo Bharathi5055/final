@@ -12,20 +12,35 @@
     <canvas id="game-canvas" aria-label="Compass Abacus interactive game canvas"></canvas>
 
     <!-- Persistent top HUD (visible during gameplay) -->
-    <header id="hud" class="hud hidden" aria-live="polite">
+    <header id="hud" class="hud hud-hidden" aria-live="polite">
       <div class="hud-group hud-left">
-        <div class="hud-chip">
+        <button id="btn-hud-back" class="icon-btn" type="button" title="Back to Level Select" aria-label="Back to Level Select">
+          <span>←</span>
+        </button>
+        <button id="btn-hud-home" class="icon-btn" type="button" title="Home Screen" aria-label="Home Screen">
+          <span>⌂</span>
+        </button>
+        <div class="hud-chip" id="chip-bearing">
           <span class="hud-label">Bearing</span>
           <span id="hud-bearing" class="hud-value">000° N</span>
         </div>
-        <div class="hud-chip">
+        <div class="hud-chip" id="chip-abacus">
           <span class="hud-label">Abacus</span>
           <span id="hud-abacus" class="hud-value">00000</span>
         </div>
       </div>
 
       <div class="hud-group hud-center">
-        <div class="hud-brand-mini">COMPASS ABACUS</div>
+        <div class="objective-banner">
+          <div class="obj-level-row">
+            <span id="hud-level-name" class="obj-level-name">Voyage 1 · Harbor Watch</span>
+            <span id="hud-timer" class="obj-timer">00:00</span>
+          </div>
+          <div class="obj-targets">
+            <span id="obj-target-bearing" class="obj-pill">Target: 000° N</span>
+            <span id="obj-target-abacus" class="obj-pill">Target: 00015</span>
+          </div>
+        </div>
       </div>
 
       <div class="hud-group hud-right">
@@ -48,7 +63,7 @@
     </header>
 
     <!-- Bottom control hint bar (visible during gameplay) -->
-    <footer id="hud-footer" class="hud-footer hidden">
+    <footer id="hud-footer" class="hud-footer hud-hidden">
       <div class="hint-strip">
         <span><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> Rotate Compass</span>
         <span class="hint-sep">•</span>
@@ -62,8 +77,8 @@
       </div>
     </footer>
 
-    <!-- Attractive Nautical Home Screen -->
-    <section id="screen-menu" class="overlay-screen home-screen" aria-labelledby="menu-title">
+    <!-- 1. Home Screen -->
+    <section id="screen-menu" class="overlay-screen home-screen screen-active" aria-labelledby="menu-title">
       <div class="home-corner-controls">
         <button id="btn-menu-sound" class="pill-control" type="button" aria-pressed="false" aria-label="Toggle Sound">
           <span id="menu-sound-icon" class="pill-icon" aria-hidden="true">🔊</span>
@@ -92,15 +107,12 @@
               </radialGradient>
             </defs>
 
-            <!-- Outer brass bezel -->
             <circle cx="120" cy="120" r="110" fill="url(#goldBezel)" />
             <circle cx="120" cy="120" r="97" fill="#0d2b43" stroke="#2ea9b3" stroke-width="2" />
             <circle cx="120" cy="120" r="90" fill="url(#creamDial)" />
 
-            <!-- Slowly rotating compass rose card -->
             <g class="compass-rose-spin">
               <circle cx="120" cy="120" r="78" fill="none" stroke="#1d7a84" stroke-opacity="0.38" stroke-width="1.5" />
-              <!-- Intercardinal points -->
               <polygon points="120,52 130,120 120,120" fill="#d4a84b" transform="rotate(45 120 120)" />
               <polygon points="120,52 110,120 120,120" fill="#1d7a84" transform="rotate(45 120 120)" />
               <polygon points="120,52 130,120 120,120" fill="#d4a84b" transform="rotate(135 120 120)" />
@@ -110,7 +122,6 @@
               <polygon points="120,52 130,120 120,120" fill="#d4a84b" transform="rotate(315 120 120)" />
               <polygon points="120,52 110,120 120,120" fill="#1d7a84" transform="rotate(315 120 120)" />
 
-              <!-- Cardinal star points -->
               <polygon points="120,38 134,120 120,120" fill="#c94c3e" />
               <polygon points="120,38 106,120 120,120" fill="#8f2f24" />
               <polygon points="120,202 134,120 120,120" fill="#133252" />
@@ -120,14 +131,12 @@
               <polygon points="38,120 120,134 120,120" fill="#133252" />
               <polygon points="38,120 120,106 120,120" fill="#091b2e" />
 
-              <!-- Cardinal letters -->
               <text x="120" y="29" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="700" fill="#c94c3e">N</text>
               <text x="120" y="220" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-weight="700" fill="#162436">S</text>
               <text x="215" y="126" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-weight="700" fill="#162436">E</text>
               <text x="25" y="126" text-anchor="middle" font-family="Georgia, serif" font-size="16" font-weight="700" fill="#162436">W</text>
             </g>
 
-            <!-- Gently oscillating magnetic needle -->
             <g class="compass-needle-sway">
               <polygon points="120,44 129,120 120,120" fill="#e06453" />
               <polygon points="120,44 111,120 120,120" fill="#b3382a" />
@@ -135,12 +144,9 @@
               <polygon points="120,186 111,120 120,120" fill="#091b2e" />
             </g>
 
-            <!-- Center brass pivot cap -->
             <circle cx="120" cy="120" r="13" fill="url(#goldBezel)" />
             <circle cx="120" cy="120" r="6" fill="#091b2e" />
             <circle cx="118" cy="118" r="2" fill="#f8e4a4" />
-
-            <!-- Top lubber triangle -->
             <polygon points="120,18 111,5 129,5" fill="#c94c3e" stroke="#f8e4a4" stroke-width="1.5" />
           </svg>
         </div>
@@ -155,57 +161,123 @@
 
         <nav class="home-actions" aria-label="Main Menu">
           <button id="btn-play" class="btn btn-primary btn-lg" type="button">Play</button>
+          <button id="btn-levels" class="btn btn-secondary btn-lg" type="button">Voyages</button>
           <button id="btn-how" class="btn btn-secondary btn-lg" type="button">Instructions</button>
           <button id="btn-settings" class="btn btn-ghost btn-lg" type="button">Settings</button>
         </nav>
 
         <div class="menu-meta">
-          <span class="status-badge">Chart No. IV · Full-Screen 2D Edition</span>
+          <span id="home-progress-badge" class="status-badge">0 / 6 Voyages Completed</span>
         </div>
       </div>
     </section>
 
-    <!-- Pause Overlay -->
-    <section id="screen-pause" class="overlay-screen hidden" aria-labelledby="pause-title">
-      <div class="modal-panel">
-        <h2 id="pause-title" class="modal-title">Voyage Paused</h2>
-        <p class="modal-text">Your compass bearing and abacus beads remain securely plotted.</p>
-        <div class="modal-actions modal-stack">
-          <button id="btn-resume" class="btn btn-primary btn-lg" type="button">Resume</button>
-          <button id="btn-pause-settings" class="btn btn-secondary btn-lg" type="button">Settings</button>
-          <button id="btn-pause-how" class="btn btn-secondary btn-lg" type="button">Instructions</button>
-          <button id="btn-main-menu" class="btn btn-ghost btn-lg" type="button">Home Screen</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Instructions Overlay -->
-    <section id="screen-how" class="overlay-screen hidden" aria-labelledby="how-title">
+    <!-- 2. Level Selection Screen -->
+    <section id="screen-levels" class="overlay-screen" aria-labelledby="levels-title">
       <div class="modal-panel modal-wide">
+        <div class="screen-nav-bar">
+          <button id="btn-levels-back" class="pill-control pill-compact" type="button">← Back</button>
+          <div id="levels-progress-summary" class="progress-summary">0 / 6 Complete</div>
+          <button id="btn-levels-home" class="pill-control pill-compact" type="button">⌂ Home</button>
+        </div>
+
+        <h2 id="levels-title" class="modal-title">Select Voyage</h2>
+        <p class="modal-text">Match the target bearing on the compass and the target number on the abacus to complete each voyage.</p>
+
+        <div id="levels-grid" class="levels-grid" role="list">
+          <!-- Populated dynamically by js/main.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Instructions Screen -->
+    <section id="screen-how" class="overlay-screen" aria-labelledby="how-title">
+      <div class="modal-panel modal-wide">
+        <div class="screen-nav-bar">
+          <button id="btn-how-back" class="pill-control pill-compact" type="button">← Back</button>
+          <span class="nav-screen-tag">Navigator’s Guide</span>
+          <button id="btn-how-home" class="pill-control pill-compact" type="button">⌂ Home</button>
+        </div>
+
         <h2 id="how-title" class="modal-title">Instructions</h2>
         <div class="how-grid">
           <div class="how-card">
-            <h3>Binnacle Compass</h3>
-            <p>Rotate the brass compass card with <kbd>A</kbd> / <kbd>D</kbd>, <kbd>←</kbd> / <kbd>→</kbd>, or by dragging directly on the compass rose.</p>
+            <h3>1. Set Compass Bearing</h3>
+            <p>Rotate the brass compass card with <kbd>A</kbd> / <kbd>D</kbd>, <kbd>←</kbd> / <kbd>→</kbd>, or by dragging directly on the compass rose to match the voyage bearing.</p>
           </div>
           <div class="how-card">
-            <h3>Mariner’s Abacus</h3>
-            <p>Click any bead on the 5-rod abacus to slide it toward or away from the reckoning beam. Upper beads count as 5; lower beads count as 1.</p>
+            <h3>2. Calculate on Abacus</h3>
+            <p>Click beads on the 5-rod abacus to slide them toward or away from the reckoning beam. Upper beads count as 5; lower beads count as 1.</p>
           </div>
           <div class="how-card">
-            <h3>Quick Controls</h3>
-            <p>Press <kbd>1</kbd>–<kbd>5</kbd> to step each rod, <kbd>R</kbd> to reset both instruments, <kbd>M</kbd> to toggle sound, <kbd>F</kbd> for fullscreen, and <kbd>Esc</kbd> to pause.</p>
+            <h3>3. Quick Controls</h3>
+            <p>Press <kbd>1</kbd>–<kbd>5</kbd> to step each rod, <kbd>R</kbd> to reset, <kbd>M</kbd> to toggle sound, <kbd>F</kbd> for fullscreen, and <kbd>Esc</kbd> to pause or go back.</p>
           </div>
         </div>
         <div class="modal-actions">
-          <button id="btn-how-close" class="btn btn-primary btn-lg" type="button">Got It</button>
+          <button id="btn-how-close" class="btn btn-primary btn-lg" type="button">Back</button>
+          <button id="btn-how-play" class="btn btn-secondary btn-lg" type="button">Select Voyage</button>
         </div>
       </div>
     </section>
 
-    <!-- Settings Overlay -->
-    <section id="screen-settings" class="overlay-screen hidden" aria-labelledby="settings-title">
+    <!-- 4. Pause Overlay -->
+    <section id="screen-pause" class="overlay-screen" aria-labelledby="pause-title">
+      <div class="modal-panel">
+        <h2 id="pause-title" class="modal-title">Voyage Paused</h2>
+        <p id="pause-level-info" class="modal-text">Your compass bearing, abacus beads, and time are saved automatically.</p>
+        <div class="modal-actions modal-stack">
+          <button id="btn-resume" class="btn btn-primary btn-lg" type="button">Resume Voyage</button>
+          <button id="btn-pause-levels" class="btn btn-secondary btn-lg" type="button">Level Selection</button>
+          <button id="btn-pause-how" class="btn btn-secondary btn-lg" type="button">Instructions</button>
+          <button id="btn-pause-settings" class="btn btn-secondary btn-lg" type="button">Settings</button>
+          <button id="btn-main-menu" class="btn btn-ghost btn-lg" type="button">⌂ Home Screen</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Victory Screen -->
+    <section id="screen-victory" class="overlay-screen" aria-labelledby="victory-title">
+      <div class="modal-panel modal-victory">
+        <div class="eyebrow">Course Confirmed</div>
+        <h2 id="victory-title" class="modal-title">Voyage Complete!</h2>
+        <p id="victory-level-name" class="modal-text">Harbor Watch</p>
+
+        <div id="victory-stars" class="victory-stars" aria-label="Stars earned">★★★</div>
+
+        <div class="victory-stats">
+          <div class="vstat-card">
+            <span class="vstat-label">Bearing</span>
+            <span id="victory-bearing" class="vstat-value">000° N</span>
+          </div>
+          <div class="vstat-card">
+            <span class="vstat-label">Abacus</span>
+            <span id="victory-abacus" class="vstat-value">00015</span>
+          </div>
+          <div class="vstat-card">
+            <span class="vstat-label">Time</span>
+            <span id="victory-time" class="vstat-value">00:18</span>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-victory-next" class="btn btn-primary btn-lg" type="button">Next Voyage →</button>
+          <button id="btn-victory-replay" class="btn btn-secondary btn-lg" type="button">Replay</button>
+          <button id="btn-victory-levels" class="btn btn-secondary btn-lg" type="button">All Voyages</button>
+          <button id="btn-victory-home" class="btn btn-ghost btn-lg" type="button">⌂ Home</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Settings Modal -->
+    <section id="screen-settings" class="overlay-screen" aria-labelledby="settings-title">
       <div class="modal-panel modal-settings">
+        <div class="screen-nav-bar">
+          <button id="btn-settings-back" class="pill-control pill-compact" type="button">← Back</button>
+          <span class="nav-screen-tag">Preferences</span>
+          <button id="btn-settings-home" class="pill-control pill-compact" type="button">⌂ Home</button>
+        </div>
+
         <h2 id="settings-title" class="modal-title">Settings</h2>
         <p class="modal-text">Customize audio, compass handling, and chart display.</p>
 
@@ -252,6 +324,14 @@
               <span class="setting-desc">Display keyboard shortcuts during play</span>
             </div>
             <button id="setting-hints-toggle" class="toggle-btn" type="button" aria-pressed="true">Shown</button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-info">
+              <span class="setting-label">Saved Progress</span>
+              <span class="setting-desc">Reset completed voyages and saved positions</span>
+            </div>
+            <button id="btn-reset-progress" class="toggle-btn toggle-danger" type="button">Reset</button>
           </div>
         </div>
 

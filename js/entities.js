@@ -142,6 +142,14 @@
       return total;
     }
 
+    setValue(value) {
+      let v = Math.max(0, Math.min(99999, Math.floor(Number(value) || 0)));
+      for (let i = this.rods.length - 1; i >= 0; i--) {
+        this.setRodDigit(i, v % 10);
+        v = Math.floor(v / 10);
+      }
+    }
+
     getFormattedValue() {
       return String(this.getValue()).padStart(this.rodCount, "0");
     }

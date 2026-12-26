@@ -1,67 +1,132 @@
 /**
- * Compass Abacus — Application Bootstrap
- * Connects home screen controls, instructions, settings, audio, and GameEngine.
+ * Compass Abacus — Application Bootstrap & Navigation Controller
+ * Manages smooth transitions between Home, Instructions, Level Selection,
+ * Gameplay, Pause, Victory, and Settings while preserving all game progress.
  */
 (function (root) {
   "use strict";
 
   const CompassAbacus = root.CompassAbacus;
-  const { STATES } = CompassAbacus.Config;
-  const STORAGE_KEY = "compass_abacus_settings_v1";
+  const { STATES, LEVELS } = CompassAbacus.Config;
+  const SETTINGS_KEY = "compass_abacus_settings_v1";
+  const PROGRESS_KEY = "compass_abacus_progress_v1";
 
   function byId(id) {
     return document.getElementById(id);
   }
 
-  function loadSavedSettings() {
+  function safeReadJson(key) {
     try {
-      const raw = root.localStorage ? root.localStorage.getItem(STORAGE_KEY) : null;
-      if (!raw) return null;
-      return JSON.parse(raw);
+      const raw = root.localStorage ? root.localStorage.getItem(key) : null;
+      return raw ? JSON.parse(raw) : null;
     } catch (_err) {
       return null;
     }
   }
 
-  function saveSettings(data) {
+  function safeWriteJson(key, value) {
     try {
       if (root.localStorage) {
-        root.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        root.localStorage.setItem(key, JSON.stringify(value));
       }
     } catch (_err) {
       // Safe no-op when storage is unavailable
     }
   }
 
+  function formatTime(totalSeconds) {
+    const sec = Math.max(0, Math.floor(totalSeconds || 0));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function formatBearing(deg, cardinal) {
+    return `${String(deg).padStart(3, "0")}° ${cardinal}`;
+  }
+
+  function formatAbacus(num) {
+    return String(num).padStart(5, "0");
+  }
+
+  function createDefaultProgress() {
+    return {
+      unlockedLevel: 1,
+      completedLevels: {},
+      lastLevelId: 1,
+      inProgress: {}
+    };
+  }
+
   function init() {
     const canvas = byId("game-canvas");
     const hud = byId("hud");
     const hudFooter = byId("hud-footer");
+    const chipBearing = byId("chip-bearing");
+    const chipAbacus = byId("chip-abacus");
     const hudBearing = byId("hud-bearing");
     const hudAbacus = byId("hud-abacus");
+    const hudLevelName = byId("hud-level-name");
+    const hudTimer = byId("hud-timer");
+    const objTargetBearing = byId("obj-target-bearing");
+    const objTargetAbacus = byId("obj-target-abacus");
 
-    const screenMenu = byId("screen-menu");
-    const screenPause = byId("screen-pause");
-    const screenHow = byId("screen-how");
+    // Screen overlays
+    const screens = {
+      [STATES.MENU]: byId("screen-menu"),
+      [STATES.LEVEL_SELECT]: byId("screen-levels"),
+      [STATES.INSTRUCTIONS]: byId("screen-how"),
+      [STATES.PAUSED]: byId("screen-pause"),
+      [STATES.VICTORY]: byId("screen-victory")
+    };
     const screenSettings = byId("screen-settings");
 
-    // Home screen buttons
+    // Home screen controls
     const btnPlay = byId("btn-play");
+    const btnLevels = byId("btn-levels");
     const btnHow = byId("btn-how");
     const btnSettings = byId("btn-settings");
     const btnMenuSettingsTop = byId("btn-menu-settings-top");
     const btnMenuSound = byId("btn-menu-sound");
     const menuSoundIcon = byId("menu-sound-icon");
     const menuSoundLabel = byId("menu-sound-label");
+    const homeProgressBadge = byId("home-progress-badge");
 
-    // Modal & HUD buttons
+    // Level Select controls
+    const levelsGrid = byId("levels-grid");
+    const levelsProgressSummary = byId("levels-progress-summary");
+    const btnLevelsBack = byId("btn-levels-back");
+    const btnLevelsHome = byId("btn-levels-home");
+
+    // Instructions controls
+    const btnHowBack = byId("btn-how-back");
+    const btnHowHome = byId("btn-how-home");
     const btnHowClose = byId("btn-how-close");
-    const btnSettingsClose = byId("btn-settings-close");
-    const btnPause = byId("btn-pause");
+    const btnHowPlay = byId("btn-how-play");
+
+    // Pause controls
+    const pauseLevelInfo = byId("pause-level-info");
     const btnResume = byId("btn-resume");
+    const btnPauseLevels = byId("btn-pause-levels");
     const btnPauseHow = byId("btn-pause-how");
     const btnPauseSettings = byId("btn-pause-settings");
     const btnMainMenu = byId("btn-main-menu");
+
+    // Victory controls
+    const victoryLevelName = byId("victory-level-name");
+    const victoryStars = byId("victory-stars");
+    const victoryBearing = byId("victory-bearing");
+    const victoryAbacus = byId("victory-abacus");
+    const victoryTime = byId("victory-time");
+    const btnVictoryNext = byId("btn-victory-next");
+    const btnVictoryReplay = byId("btn-victory-replay");
+    const btnVictoryLevels = byId("btn-victory-levels");
+    const btnVictoryHome = byId("btn-victory-home");
+
+    // HUD buttons
+    const btnHudBack = byId("btn-hud-back");
+    const btnHudHome = byId("btn-hud-home");
+    const btnPause = byId("btn-pause");
     const btnReset = byId("btn-reset");
     const btnMute = byId("btn-mute");
     const muteIcon = byId("mute-icon");
@@ -69,48 +134,279 @@
     const btnFullscreen = byId("btn-fullscreen");
 
     // Settings controls
+    const btnSettingsBack = byId("btn-settings-back");
+    const btnSettingsHome = byId("btn-settings-home");
+    const btnSettingsClose = byId("btn-settings-close");
     const settingSoundToggle = byId("setting-sound-toggle");
     const settingVolume = byId("setting-volume");
     const settingVolumeValue = byId("setting-volume-value");
     const settingGridToggle = byId("setting-grid-toggle");
     const settingHintsToggle = byId("setting-hints-toggle");
+    const btnResetProgress = byId("btn-reset-progress");
     const speedButtons = Array.prototype.slice.call(document.querySelectorAll(".seg-btn[data-speed]"));
 
     const audio = new CompassAbacus.AudioManager();
-    const defaults = {
+
+    const defaultSettings = {
       muted: false,
       volume: 75,
       compassSpeedMultiplier: 1,
       showChartGrid: true,
       showHints: true
     };
-    const userSettings = Object.assign({}, defaults, loadSavedSettings() || {});
-
+    const userSettings = Object.assign({}, defaultSettings, safeReadJson(SETTINGS_KEY) || {});
     audio.setMuted(userSettings.muted);
     audio.setVolume(userSettings.volume / 100);
 
-    let activeModal = null; // null | "how" | "settings"
-    let modalReturnScreen = screenMenu;
+    let progress = Object.assign(createDefaultProgress(), safeReadJson(PROGRESS_KEY) || {});
+    if (!progress.completedLevels) progress.completedLevels = {};
+    if (!progress.inProgress) progress.inProgress = {};
+
+    // Navigation history stack (stores screen state names)
+    let navHistory = [];
+    let settingsOpen = false;
+    let settingsReturnState = STATES.MENU;
+    let lastCompletedLevelId = 1;
+    let resetConfirmTimer = null;
+
+    function getLevelById(id) {
+      return LEVELS.find(function (l) {
+        return l.id === id;
+      }) || LEVELS[0];
+    }
+
+    function saveProgress() {
+      safeWriteJson(PROGRESS_KEY, progress);
+    }
+
+    function captureCurrentLevelProgress() {
+      if (!engine || !engine.currentLevel) return;
+      if (engine.state === STATES.PLAYING || engine.state === STATES.PAUSED) {
+        if (!engine.victoryTriggered) {
+          const snap = engine.getLevelSnapshot();
+          progress.inProgress[snap.levelId] = {
+            bearing: snap.bearing,
+            abacusValue: snap.abacusValue,
+            elapsedSec: snap.elapsedSec
+          };
+          progress.lastLevelId = snap.levelId;
+          saveProgress();
+        }
+      }
+    }
+
+    function getCompletedCount() {
+      return Object.keys(progress.completedLevels).filter(function (k) {
+        return progress.completedLevels[k] && progress.completedLevels[k].completed;
+      }).length;
+    }
+
+    function updateProgressBadges() {
+      const done = getCompletedCount();
+      const total = LEVELS.length;
+      homeProgressBadge.textContent = `${done} / ${total} Voyages Completed`;
+      levelsProgressSummary.textContent = `${done} / ${total} Complete`;
+    }
+
+    function renderLevelsGrid() {
+      levelsGrid.innerHTML = "";
+      updateProgressBadges();
+
+      LEVELS.forEach(function (level) {
+        const unlocked = level.id <= (progress.unlockedLevel || 1);
+        const record = progress.completedLevels[level.id];
+        const saved = progress.inProgress[level.id];
+        const starsCount = record ? record.stars || 0 : 0;
+
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "level-card";
+        card.setAttribute("role", "listitem");
+        if (!unlocked) {
+          card.classList.add("locked");
+          card.disabled = true;
+        } else if (record && record.completed) {
+          card.classList.add("completed");
+        }
+
+        const starsStr = unlocked
+          ? "★".repeat(starsCount) + "☆".repeat(3 - starsCount)
+          : "🔒";
+
+        let statusText = "Locked";
+        if (record && record.completed) {
+          statusText = `Completed · Best ${formatTime(record.bestTimeSec)}`;
+        } else if (saved) {
+          statusText = `Resume · ${formatTime(saved.elapsedSec)}`;
+        } else if (unlocked) {
+          statusText = "Ready to Sail";
+        }
+
+        card.innerHTML = `
+          <div class="level-card-top">
+            <span class="level-num">Voyage ${level.id}</span>
+            <span class="level-stars" aria-hidden="true">${starsStr}</span>
+          </div>
+          <h3 class="level-title">${level.title}</h3>
+          <div class="level-sub">${level.subtitle}</div>
+          <div class="level-targets">
+            <span class="level-chip">${formatBearing(level.targetBearing, level.targetCardinal)}</span>
+            <span class="level-chip">${formatAbacus(level.targetAbacus)}</span>
+          </div>
+          <div class="level-status">${statusText}</div>
+        `;
+
+        if (unlocked) {
+          card.addEventListener("click", function () {
+            audio.unlock();
+            audio.playBeadClick(true);
+            startLevel(level.id, true);
+          });
+        }
+
+        levelsGrid.appendChild(card);
+      });
+    }
+
+    function setScreenVisible(el, visible) {
+      if (!el) return;
+      el.classList.toggle("screen-active", Boolean(visible));
+    }
 
     function syncHintsVisibility() {
-      const shouldShow = engine.state === STATES.PLAYING && !activeModal && userSettings.showHints;
-      hudFooter.classList.toggle("hidden", !shouldShow);
+      const show = engine.state === STATES.PLAYING && !settingsOpen && userSettings.showHints;
+      hudFooter.classList.toggle("hud-hidden", !show);
+    }
+
+    function applyScreenState(nextState) {
+      Object.keys(screens).forEach(function (stateKey) {
+        setScreenVisible(screens[stateKey], stateKey === nextState);
+      });
+      setScreenVisible(screenSettings, settingsOpen);
+
+      const showHud = nextState === STATES.PLAYING || nextState === STATES.PAUSED;
+      hud.classList.toggle("hud-hidden", !showHud);
+      syncHintsVisibility();
+    }
+
+    function navigateTo(nextState, options) {
+      const opts = options || {};
+      const prevState = engine.state;
+
+      if (prevState === STATES.PLAYING && nextState !== STATES.PLAYING) {
+        captureCurrentLevelProgress();
+      }
+
+      if (opts.clearHistory) {
+        navHistory = [];
+      } else if (!opts.skipHistory && prevState !== nextState) {
+        navHistory.push(prevState);
+      }
+
+      settingsOpen = false;
+      engine.setModalOpen(false);
+
+      if (nextState === STATES.LEVEL_SELECT) {
+        renderLevelsGrid();
+      } else if (nextState === STATES.MENU) {
+        updateProgressBadges();
+      } else if (nextState === STATES.PAUSED && engine.currentLevel) {
+        pauseLevelInfo.textContent = `Voyage ${engine.currentLevel.id}: ${engine.currentLevel.title} — progress saved (${formatTime(engine.levelElapsed)}).`;
+      }
+
+      engine.setState(nextState);
+      applyScreenState(nextState);
+    }
+
+    function navigateBack() {
+      if (settingsOpen) {
+        closeSettings();
+        return;
+      }
+
+      if (engine.state === STATES.PLAYING) {
+        navigateTo(STATES.LEVEL_SELECT, { skipHistory: true });
+        return;
+      }
+
+      const prev = navHistory.pop();
+      if (prev) {
+        if (prev === STATES.LEVEL_SELECT) renderLevelsGrid();
+        navigateTo(prev, { skipHistory: true });
+      } else {
+        navigateTo(STATES.MENU, { clearHistory: true });
+      }
+    }
+
+    function navigateHome() {
+      captureCurrentLevelProgress();
+      settingsOpen = false;
+      engine.setModalOpen(false);
+      updateProgressBadges();
+      navigateTo(STATES.MENU, { clearHistory: true });
+    }
+
+    function startLevel(levelId, resumeSaved) {
+      const level = getLevelById(levelId);
+      progress.lastLevelId = level.id;
+      saveProgress();
+
+      const snapshot = resumeSaved ? progress.inProgress[level.id] || null : null;
+      if (!resumeSaved) {
+        delete progress.inProgress[level.id];
+        saveProgress();
+      }
+
+      engine.loadLevel(level, snapshot);
+      hudLevelName.textContent = `Voyage ${level.id} · ${level.title}`;
+      objTargetBearing.textContent = `Target: ${formatBearing(level.targetBearing, level.targetCardinal)}`;
+      objTargetAbacus.textContent = `Target: ${formatAbacus(level.targetAbacus)}`;
+
+      navHistory = [STATES.MENU, STATES.LEVEL_SELECT];
+      settingsOpen = false;
+      engine.setModalOpen(false);
+      engine.setState(STATES.PLAYING);
+      applyScreenState(STATES.PLAYING);
+    }
+
+    function openSettings() {
+      if (engine.state === STATES.PLAYING) {
+        captureCurrentLevelProgress();
+      }
+      settingsReturnState = engine.state;
+      settingsOpen = true;
+      engine.setModalOpen(true);
+      updateSettingsUI();
+      applyScreenState(engine.state);
+    }
+
+    function closeSettings() {
+      settingsOpen = false;
+      engine.setModalOpen(false);
+      resetProgressButtonLabel();
+      applyScreenState(settingsReturnState);
+    }
+
+    function resetProgressButtonLabel() {
+      if (resetConfirmTimer) {
+        clearTimeout(resetConfirmTimer);
+        resetConfirmTimer = null;
+      }
+      btnResetProgress.dataset.confirm = "false";
+      btnResetProgress.textContent = "Reset";
     }
 
     function updateSoundUI() {
       const isMuted = audio.muted;
       const isOn = !isMuted;
 
-      // HUD mute button
       btnMute.setAttribute("aria-pressed", String(isMuted));
       muteIcon.textContent = isMuted ? "×" : "♪";
 
-      // Home screen Sound button
       btnMenuSound.setAttribute("aria-pressed", String(isMuted));
       menuSoundIcon.textContent = isMuted ? "🔇" : "🔊";
       menuSoundLabel.textContent = isMuted ? "Sound: Off" : "Sound: On";
 
-      // Settings modal Sound toggle
       settingSoundToggle.setAttribute("aria-pressed", String(isOn));
       settingSoundToggle.textContent = isOn ? "On" : "Off";
     }
@@ -135,63 +431,7 @@
 
     function persistSettings() {
       userSettings.muted = audio.muted;
-      saveSettings(userSettings);
-    }
-
-    function openModal(type, returnScreen) {
-      activeModal = type;
-      modalReturnScreen = returnScreen || screenMenu;
-      engine.setModalOpen(true);
-
-      screenMenu.classList.add("hidden");
-      screenPause.classList.add("hidden");
-      screenHow.classList.add("hidden");
-      screenSettings.classList.add("hidden");
-
-      if (type === "how") {
-        screenHow.classList.remove("hidden");
-      } else if (type === "settings") {
-        updateSettingsUI();
-        screenSettings.classList.remove("hidden");
-      }
-      syncHintsVisibility();
-    }
-
-    function closeModal() {
-      if (!activeModal) return;
-      activeModal = null;
-      engine.setModalOpen(false);
-      screenHow.classList.add("hidden");
-      screenSettings.classList.add("hidden");
-
-      if (modalReturnScreen === screenMenu && engine.state === STATES.MENU) {
-        screenMenu.classList.remove("hidden");
-      } else if (modalReturnScreen === screenPause && engine.state === STATES.PAUSED) {
-        screenPause.classList.remove("hidden");
-      }
-      syncHintsVisibility();
-    }
-
-    function updateOverlays(state) {
-      activeModal = null;
-      engine.setModalOpen(false);
-      screenHow.classList.add("hidden");
-      screenSettings.classList.add("hidden");
-
-      if (state === STATES.MENU) {
-        screenMenu.classList.remove("hidden");
-        screenPause.classList.add("hidden");
-        hud.classList.add("hidden");
-      } else if (state === STATES.PLAYING) {
-        screenMenu.classList.add("hidden");
-        screenPause.classList.add("hidden");
-        hud.classList.remove("hidden");
-      } else if (state === STATES.PAUSED) {
-        screenMenu.classList.add("hidden");
-        screenPause.classList.remove("hidden");
-        hud.classList.remove("hidden");
-      }
-      syncHintsVisibility();
+      safeWriteJson(SETTINGS_KEY, userSettings);
     }
 
     function toggleFullscreen() {
@@ -215,13 +455,71 @@
       }
     }
 
+    function handleVictory(info) {
+      const level = info.level;
+      lastCompletedLevelId = level.id;
+
+      // Remove in-progress snapshot since this voyage is now complete
+      delete progress.inProgress[level.id];
+
+      const existing = progress.completedLevels[level.id];
+      progress.completedLevels[level.id] = {
+        completed: true,
+        stars: existing ? Math.max(existing.stars || 0, info.stars) : info.stars,
+        bestTimeSec: existing ? Math.min(existing.bestTimeSec || info.elapsedSec, info.elapsedSec) : info.elapsedSec
+      };
+
+      if (level.id < LEVELS.length) {
+        progress.unlockedLevel = Math.max(progress.unlockedLevel || 1, level.id + 1);
+      }
+      saveProgress();
+      updateProgressBadges();
+
+      victoryLevelName.textContent = `Voyage ${level.id} · ${level.title}`;
+      victoryStars.textContent = "★".repeat(info.stars) + "☆".repeat(3 - info.stars);
+      victoryBearing.textContent = info.bearingText;
+      victoryAbacus.textContent = info.abacusText;
+      victoryTime.textContent = formatTime(info.elapsedSec);
+
+      const hasNext = level.id < LEVELS.length;
+      btnVictoryNext.textContent = hasNext ? `Next Voyage →` : `All Voyages Complete`;
+
+      engine.setState(STATES.VICTORY);
+      applyScreenState(STATES.VICTORY);
+    }
+
     const engine = new CompassAbacus.GameEngine(canvas, audio, {
-      onStateChange: updateOverlays,
-      onCloseModal: closeModal,
-      onHudUpdate: function (bearing, abacusVal) {
-        hudBearing.textContent = bearing;
-        hudAbacus.textContent = abacusVal;
+      onStateChange: function (state) {
+        applyScreenState(state);
       },
+      onCloseModal: function () {
+        if (settingsOpen) {
+          closeSettings();
+        } else if (engine.state === STATES.INSTRUCTIONS || engine.state === STATES.LEVEL_SELECT) {
+          navigateBack();
+        }
+      },
+      onProgressSnapshot: function (snap) {
+        if (!snap) return;
+        progress.inProgress[snap.levelId] = {
+          bearing: snap.bearing,
+          abacusValue: snap.abacusValue,
+          elapsedSec: snap.elapsedSec
+        };
+        progress.lastLevelId = snap.levelId;
+        saveProgress();
+      },
+      onHudUpdate: function (data) {
+        hudBearing.textContent = data.bearing;
+        hudAbacus.textContent = data.abacusVal;
+        hudTimer.textContent = formatTime(data.timerSec);
+
+        chipBearing.classList.toggle("matched", Boolean(data.bearingMatch));
+        chipAbacus.classList.toggle("matched", Boolean(data.abacusMatch));
+        objTargetBearing.classList.toggle("matched", Boolean(data.bearingMatch));
+        objTargetAbacus.classList.toggle("matched", Boolean(data.abacusMatch));
+      },
+      onVictory: handleVictory,
       onToggleMute: toggleSound,
       onToggleFullscreen: toggleFullscreen
     });
@@ -232,72 +530,109 @@
       showHints: userSettings.showHints
     });
 
-    // Home screen controls
+    // Load last active level metadata (without entering gameplay yet)
+    const initialLevel = getLevelById(progress.lastLevelId || 1);
+    engine.loadLevel(initialLevel, progress.inProgress[initialLevel.id] || null);
+    hudLevelName.textContent = `Voyage ${initialLevel.id} · ${initialLevel.title}`;
+    objTargetBearing.textContent = `Target: ${formatBearing(initialLevel.targetBearing, initialLevel.targetCardinal)}`;
+    objTargetAbacus.textContent = `Target: ${formatAbacus(initialLevel.targetAbacus)}`;
+
+    // Wire Home buttons
     btnPlay.addEventListener("click", function () {
       audio.unlock();
       audio.playResetChime();
-      engine.setState(STATES.PLAYING);
+      const targetId = Math.min(progress.lastLevelId || 1, progress.unlockedLevel || 1);
+      startLevel(targetId, true);
     });
-
+    btnLevels.addEventListener("click", function () {
+      audio.unlock();
+      navigateTo(STATES.LEVEL_SELECT);
+    });
     btnHow.addEventListener("click", function () {
       audio.unlock();
-      openModal("how", screenMenu);
+      navigateTo(STATES.INSTRUCTIONS);
     });
-
     btnSettings.addEventListener("click", function () {
       audio.unlock();
-      openModal("settings", screenMenu);
+      openSettings();
     });
-
     btnMenuSettingsTop.addEventListener("click", function () {
       audio.unlock();
-      openModal("settings", screenMenu);
+      openSettings();
     });
-
     btnMenuSound.addEventListener("click", toggleSound);
 
-    // Pause & HUD controls
-    btnPause.addEventListener("click", function () {
-      engine.setState(STATES.PAUSED);
+    // Wire Level Select buttons
+    btnLevelsBack.addEventListener("click", navigateBack);
+    btnLevelsHome.addEventListener("click", navigateHome);
+
+    // Wire Instructions buttons
+    btnHowBack.addEventListener("click", navigateBack);
+    btnHowClose.addEventListener("click", navigateBack);
+    btnHowHome.addEventListener("click", navigateHome);
+    btnHowPlay.addEventListener("click", function () {
+      audio.unlock();
+      navigateTo(STATES.LEVEL_SELECT);
     });
 
+    // Wire Pause buttons
     btnResume.addEventListener("click", function () {
       audio.unlock();
-      engine.setState(STATES.PLAYING);
+      navigateTo(STATES.PLAYING, { skipHistory: true });
     });
-
+    btnPauseLevels.addEventListener("click", function () {
+      navigateTo(STATES.LEVEL_SELECT);
+    });
     btnPauseHow.addEventListener("click", function () {
-      openModal("how", screenPause);
+      navigateTo(STATES.INSTRUCTIONS);
     });
+    btnPauseSettings.addEventListener("click", openSettings);
+    btnMainMenu.addEventListener("click", navigateHome);
 
-    btnPauseSettings.addEventListener("click", function () {
-      openModal("settings", screenPause);
-    });
-
-    btnHudSettings.addEventListener("click", function () {
+    // Wire Victory buttons
+    btnVictoryNext.addEventListener("click", function () {
       audio.unlock();
-      openModal("settings", null);
+      if (lastCompletedLevelId < LEVELS.length) {
+        startLevel(lastCompletedLevelId + 1, false);
+      } else {
+        navigateTo(STATES.LEVEL_SELECT, { clearHistory: true });
+      }
     });
-
-    btnMainMenu.addEventListener("click", function () {
-      engine.setState(STATES.MENU);
+    btnVictoryReplay.addEventListener("click", function () {
+      audio.unlock();
+      startLevel(lastCompletedLevelId, false);
     });
+    btnVictoryLevels.addEventListener("click", function () {
+      navigateTo(STATES.LEVEL_SELECT, { clearHistory: true });
+    });
+    btnVictoryHome.addEventListener("click", navigateHome);
 
+    // Wire Gameplay HUD buttons
+    btnHudBack.addEventListener("click", function () {
+      navigateTo(STATES.LEVEL_SELECT, { clearHistory: false });
+    });
+    btnHudHome.addEventListener("click", navigateHome);
+    btnPause.addEventListener("click", function () {
+      captureCurrentLevelProgress();
+      navigateTo(STATES.PAUSED, { skipHistory: true });
+    });
     btnReset.addEventListener("click", function () {
       audio.unlock();
       engine.resetInstruments();
     });
-
     btnMute.addEventListener("click", toggleSound);
+    btnHudSettings.addEventListener("click", function () {
+      audio.unlock();
+      openSettings();
+    });
     btnFullscreen.addEventListener("click", toggleFullscreen);
 
-    // Modal close buttons
-    btnHowClose.addEventListener("click", closeModal);
-    btnSettingsClose.addEventListener("click", closeModal);
+    // Wire Settings modal buttons
+    btnSettingsBack.addEventListener("click", closeSettings);
+    btnSettingsClose.addEventListener("click", closeSettings);
+    btnSettingsHome.addEventListener("click", navigateHome);
 
-    // Settings controls wiring
     settingSoundToggle.addEventListener("click", toggleSound);
-
     settingVolume.addEventListener("input", function () {
       audio.unlock();
       const val = parseInt(settingVolume.value, 10);
@@ -338,11 +673,32 @@
       persistSettings();
     });
 
+    btnResetProgress.addEventListener("click", function () {
+      if (btnResetProgress.dataset.confirm !== "true") {
+        btnResetProgress.dataset.confirm = "true";
+        btnResetProgress.textContent = "Confirm?";
+        resetConfirmTimer = setTimeout(resetProgressButtonLabel, 3500);
+        return;
+      }
+      progress = createDefaultProgress();
+      saveProgress();
+      updateProgressBadges();
+      renderLevelsGrid();
+      const first = getLevelById(1);
+      engine.loadLevel(first, null);
+      resetProgressButtonLabel();
+      audio.playResetChime();
+    });
+
+    // Save progress cleanly if the player closes or refreshes the tab
+    root.addEventListener("beforeunload", captureCurrentLevelProgress);
+
     // Expose handle for debugging / future extensions
     CompassAbacus.app = engine;
 
     updateSettingsUI();
-    updateOverlays(STATES.MENU);
+    updateProgressBadges();
+    applyScreenState(STATES.MENU);
     engine.start();
   }
 

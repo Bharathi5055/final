@@ -5,7 +5,11 @@
   "use strict";
 
   const CompassAbacus = (root.CompassAbacus = root.CompassAbacus || {});
-  const { STATES, MAX_DELTA_SECONDS, COMPASS } = CompassAbacus.Config;
+  const { STATES, LEVELS, MAX_DELTA_SECONDS, COMPASS } = CompassAbacus.Config;
+
+  function shortestAngleDiff(a, b) {
+    return Math.abs(((a - b + 540) % 360) - 180);
+  }
 
   class GameEngine {
     constructor(canvas, audio, uiCallbacks) {
@@ -19,6 +23,9 @@
 
       this.state = STATES.MENU;
       this.modalOpen = false;
+      this.currentLevel = LEVELS[0];
+      this.levelElapsed = 0;
+      this.victoryTriggered = false;
       this.settings = {
         compassSpeedMultiplier: 1,
         showChartGrid: true,
@@ -31,6 +38,9 @@
 
       this._lastBearingText = "";
       this._lastAbacusText = "";
+      this._lastBearingMatch = false;
+      this._lastAbacusMatch = false;
+      this._lastTimerSec = -1;
 
       this._onResize = this._handleResize.bind(this);
       this._onKeyDown = this._handleKeyDown.bind(this);
@@ -78,11 +88,76 @@
       Object.assign(this.settings, partial);
     }
 
+    loadLevel(level, savedSnapshot) {
+      if (!level) return;
+      this.currentLevel = level;
+      this.victoryTriggered = false;
+
+      if (savedSnapshot && typeof savedSnapshot === "object") {
+        this.compass.targetAngle = Number(savedSnapshot.bearing) || 0;
+        this.compass.currentAngle = this.compass.targetAngle;
+        this.abacus.setValue(savedSnapshot.abacusValue || 0);
+        this.levelElapsed = Math.max(0, Number(savedSnapshot.elapsedSec) || 0);
+      } else {
+        this.compass.reset();
+        this.compass.currentAngle = 0;
+        this.abacus.reset();
+        this.levelElapsed = 0;
+      }
+
+      this._syncHud(true);
+    }
+
+    getLevelSnapshot() {
+      return {
+        levelId: this.currentLevel.id,
+        bearing: Math.round(((this.compass.targetAngle % 360) + 360) % 360),
+        abacusValue: this.abacus.getValue(),
+        elapsedSec: Math.round(this.levelElapsed * 10) / 10
+      };
+    }
+
+    checkVictory() {
+      if (this.state !== STATES.PLAYING || this.victoryTriggered || !this.currentLevel) return false;
+      const bearingMatch = this.isBearingMatched();
+      const abacusMatch = this.isAbacusMatched();
+      if (bearingMatch && abacusMatch) {
+        this.victoryTriggered = true;
+        this.audio.playResetChime();
+        const elapsedSec = Math.max(1, Math.round(this.levelElapsed));
+        const par = this.currentLevel.parSeconds || 45;
+        const stars = elapsedSec <= par ? 3 : elapsedSec <= par * 1.6 ? 2 : 1;
+        if (typeof this.ui.onVictory === "function") {
+          this.ui.onVictory({
+            level: this.currentLevel,
+            elapsedSec: elapsedSec,
+            stars: stars,
+            bearingText: this.compass.getBearingText(),
+            abacusText: this.abacus.getFormattedValue()
+          });
+        }
+        return true;
+      }
+      return false;
+    }
+
+    isBearingMatched() {
+      if (!this.currentLevel) return false;
+      const diff = shortestAngleDiff(this.compass.targetAngle, this.currentLevel.targetBearing);
+      return diff <= (this.currentLevel.toleranceDeg || 5);
+    }
+
+    isAbacusMatched() {
+      if (!this.currentLevel) return false;
+      return this.abacus.getValue() === this.currentLevel.targetAbacus;
+    }
+
     resetInstruments() {
       this.compass.reset();
       this.abacus.reset();
       this.audio.playResetChime();
       this._syncHud(true);
+      this._emitSnapshot();
     }
 
     _bindEvents() {
@@ -120,7 +195,7 @@
         return;
       }
       if (key === "escape" || key === "p") {
-        if (this.modalOpen && key === "escape") {
+        if (key === "escape" && (this.modalOpen || this.state === STATES.INSTRUCTIONS || this.state === STATES.LEVEL_SELECT)) {
           if (typeof this.ui.onCloseModal === "function") this.ui.onCloseModal();
           return;
         }
@@ -219,10 +294,11 @@
     _update(dt) {
       this.elapsed += dt;
 
-      if (this.state === STATES.MENU) {
-        // Gentle idle drift on the title screen
+      if (this.state === STATES.MENU || this.state === STATES.INSTRUCTIONS || this.state === STATES.LEVEL_SELECT) {
+        // Gentle idle drift on non-gameplay screens
         this.compass.rotateBy(dt * 8);
       } else if (this.state === STATES.PLAYING && !this.modalOpen) {
+        this.levelElapsed += dt;
         let dir = 0;
         if (this.keys.has("arrowleft") || this.keys.has("a")) dir -= 1;
         if (this.keys.has("arrowright") || this.keys.has("d")) dir += 1;
@@ -233,7 +309,7 @@
       }
 
       this.compass.update(dt, () => {
-        if (this.state === STATES.PLAYING) {
+        if (this.state === STATES.PLAYING && !this.modalOpen) {
           this.audio.playCompassTick();
         }
       });
@@ -241,17 +317,49 @@
 
       if (this.state === STATES.PLAYING) {
         this._syncHud(false);
+        this.checkVictory();
+      }
+    }
+
+    _emitSnapshot() {
+      if (typeof this.ui.onProgressSnapshot === "function" && this.currentLevel && !this.victoryTriggered) {
+        this.ui.onProgressSnapshot(this.getLevelSnapshot());
       }
     }
 
     _syncHud(force) {
       const bearing = this.compass.getBearingText();
       const abacusVal = this.abacus.getFormattedValue();
-      if (force || bearing !== this._lastBearingText || abacusVal !== this._lastAbacusText) {
+      const bearingMatch = this.isBearingMatched();
+      const abacusMatch = this.isAbacusMatched();
+      const timerSec = Math.floor(this.levelElapsed);
+
+      if (
+        force ||
+        bearing !== this._lastBearingText ||
+        abacusVal !== this._lastAbacusText ||
+        bearingMatch !== this._lastBearingMatch ||
+        abacusMatch !== this._lastAbacusMatch ||
+        timerSec !== this._lastTimerSec
+      ) {
+        const changedInstruments = bearing !== this._lastBearingText || abacusVal !== this._lastAbacusText;
         this._lastBearingText = bearing;
         this._lastAbacusText = abacusVal;
+        this._lastBearingMatch = bearingMatch;
+        this._lastAbacusMatch = abacusMatch;
+        this._lastTimerSec = timerSec;
         if (typeof this.ui.onHudUpdate === "function") {
-          this.ui.onHudUpdate(bearing, abacusVal);
+          this.ui.onHudUpdate({
+            bearing: bearing,
+            abacusVal: abacusVal,
+            bearingMatch: bearingMatch,
+            abacusMatch: abacusMatch,
+            timerSec: timerSec,
+            level: this.currentLevel
+          });
+        }
+        if (changedInstruments && this.state === STATES.PLAYING) {
+          this._emitSnapshot();
         }
       }
     }

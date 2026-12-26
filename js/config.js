@@ -18,12 +18,79 @@
     // Frame timing
     MAX_DELTA_SECONDS: 0.05,
 
-    // Game states
+    // Game states / screens
     STATES: Object.freeze({
       MENU: "MENU",
+      INSTRUCTIONS: "INSTRUCTIONS",
+      LEVEL_SELECT: "LEVEL_SELECT",
       PLAYING: "PLAYING",
-      PAUSED: "PAUSED"
+      PAUSED: "PAUSED",
+      VICTORY: "VICTORY"
     }),
+
+    // Nautical adventure voyages (target bearing & 5-rod abacus value)
+    LEVELS: Object.freeze([
+      {
+        id: 1,
+        title: "Harbor Watch",
+        subtitle: "Calm Morning Departure",
+        targetBearing: 0,
+        targetCardinal: "N",
+        targetAbacus: 15,
+        toleranceDeg: 5,
+        parSeconds: 30
+      },
+      {
+        id: 2,
+        title: "Tradewind Strait",
+        subtitle: "Steady Eastern Current",
+        targetBearing: 90,
+        targetCardinal: "E",
+        targetAbacus: 120,
+        toleranceDeg: 5,
+        parSeconds: 40
+      },
+      {
+        id: 3,
+        title: "Coral Passage",
+        subtitle: "Shallow Lagoon Soundings",
+        targetBearing: 135,
+        targetCardinal: "SE",
+        targetAbacus: 345,
+        toleranceDeg: 5,
+        parSeconds: 50
+      },
+      {
+        id: 4,
+        title: "Emerald Reef",
+        subtitle: "Twilight Beacon Run",
+        targetBearing: 225,
+        targetCardinal: "SW",
+        targetAbacus: 1250,
+        toleranceDeg: 5,
+        parSeconds: 60
+      },
+      {
+        id: 5,
+        title: "Tempest Channel",
+        subtitle: "Rough Northern Crossing",
+        targetBearing: 315,
+        targetCardinal: "NW",
+        targetAbacus: 4805,
+        toleranceDeg: 4,
+        parSeconds: 75
+      },
+      {
+        id: 6,
+        title: "Cartographer’s Crown",
+        subtitle: "Master Navigator’s Trial",
+        targetBearing: 45,
+        targetCardinal: "NE",
+        targetAbacus: 12345,
+        toleranceDeg: 4,
+        parSeconds: 90
+      }
+    ]),
 
     // Compass tuning
     COMPASS: Object.freeze({
