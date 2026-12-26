@@ -86,6 +86,24 @@
       osc.stop(now + 0.035);
     }
 
+    playPressureWarning() {
+      if (this.muted || !this.ctx || this.volume <= 0) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.linearRampToValueAtTime(125, now + 0.22);
+
+      gain.gain.setValueAtTime(0.09 * this.volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+
     playResetChime() {
       if (this.muted || !this.ctx || this.volume <= 0) return;
       const now = this.ctx.currentTime;

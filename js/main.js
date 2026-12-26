@@ -708,15 +708,20 @@
         const val = engine.getValidationState();
         const bearingOk = engine.isBearingMatched();
         if (val.isExactMatch && bearingOk) {
+          engine.releasePressure();
           showChallengeToast("✓ Exact Match! Course & Abacus Confirmed!");
           engine.checkVictory();
-        } else if (val.isExactMatch && !bearingOk) {
-          const ch = engine.getActiveChallenge();
-          audio.playCompassTick();
-          showChallengeToast(`Abacus correct! Rotate compass to ${formatBearing(ch.targetBearing, ch.targetCardinal)}.`);
         } else {
-          audio.playBeadClick(false);
-          showChallengeToast(`Current: ${val.actualValue} · Hint: ${val.hint}`);
+          const pRes = engine.registerMistake();
+          audio.playPressureWarning();
+          if (pRes.overheated) {
+            showChallengeToast("⚠ Pressure Overloaded (100%)! Steam vented — challenge reset.");
+          } else if (val.isExactMatch && !bearingOk) {
+            const ch = engine.getActiveChallenge();
+            showChallengeToast(`Pressure +${engine.currentLevel && engine.currentLevel.usePressureGauge ? 22 : 12}% (${pRes.pressure}%) · Rotate compass to ${formatBearing(ch.targetBearing, ch.targetCardinal)}.`);
+          } else {
+            showChallengeToast(`Pressure rising (${pRes.pressure}%)! Current: ${val.actualValue} · Hint: ${val.hint}`);
+          }
         }
       });
     }

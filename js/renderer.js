@@ -74,6 +74,7 @@
 
       // 3. Primary interactive instruments
       this._drawCompass(ctx, state.compass, state.elapsed);
+      this._drawPressureGauge(ctx, state);
       this._drawAbacus(ctx, state.abacus, state.activeChallenge || state.currentLevel);
       this._drawStageCaptions(ctx, state.compass, state.abacus);
 
@@ -758,6 +759,115 @@
         ctx.lineWidth = 3;
         ctx.stroke();
       }
+
+      ctx.restore();
+    }
+
+    _drawPressureGauge(ctx, state) {
+      const pressure = Math.max(0, Math.min(100, Number(state.pressure) || 0));
+      const shake = Number(state.pressureShake) || 0;
+      const flash = Number(state.pressureFlash) || 0;
+      const isHighlighted = Boolean(state.currentLevel && state.currentLevel.usePressureGauge);
+
+      // Center cleanly between the binnacle compass (right edge ~528) and abacus (left edge ~595)
+      // Placed lower-center beneath the voyage arc so it never overlaps either instrument
+      const cx = 562;
+      const cy = 248;
+      const radius = isHighlighted ? 78 : 58;
+
+      const shakeX = shake > 0 ? Math.sin(state.elapsed * 58) * 7 * shake : 0;
+      const shakeY = shake > 0 ? Math.cos(state.elapsed * 64) * 5 * shake : 0;
+
+      ctx.save();
+      ctx.translate(cx + shakeX, cy + shakeY);
+
+      // Outer crimson glow on mistake or high pressure
+      if (flash > 0.05 || pressure >= 75) {
+        const glowAlpha = Math.max(flash * 0.65, pressure >= 75 ? 0.35 + 0.2 * Math.sin(state.elapsed * 8) : 0);
+        const glow = ctx.createRadialGradient(0, 0, radius * 0.7, 0, 0, radius + 34);
+        glow.addColorStop(0, `rgba(201, 76, 62, ${glowAlpha})`);
+        glow.addColorStop(1, "rgba(201, 76, 62, 0)");
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 34, 0, Math.PI * 2);
+        ctx.fillStyle = glow;
+        ctx.fill();
+      }
+
+      // Drop shadow
+      ctx.beginPath();
+      ctx.arc(0, 9, radius + 12, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(2, 10, 18, 0.52)";
+      ctx.fill();
+
+      // Brass casing
+      const bezelGrad = ctx.createLinearGradient(-radius, -radius, radius, radius);
+      bezelGrad.addColorStop(0, COLORS.brassLight);
+      bezelGrad.addColorStop(0.5, COLORS.brassMid);
+      bezelGrad.addColorStop(1, COLORS.brassDark);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 11, 0, Math.PI * 2);
+      ctx.fillStyle = bezelGrad;
+      ctx.fill();
+
+      // Deep navy gauge face
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS.navyDeep;
+      ctx.fill();
+
+      // Arc range: 135° (left bottom) to 405° (right bottom)
+      const startA = (135 * Math.PI) / 180;
+      const sweep = (270 * Math.PI) / 180;
+      const arcR = radius - 14;
+
+      // Track segments: teal (safe), gold (caution), crimson (danger)
+      ctx.lineWidth = 9;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(0, 0, arcR, startA, startA + sweep * 0.55);
+      ctx.strokeStyle = COLORS.oceanTealBright;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, arcR, startA + sweep * 0.55, startA + sweep * 0.8);
+      ctx.strokeStyle = COLORS.brassLight;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, arcR, startA + sweep * 0.8, startA + sweep);
+      ctx.strokeStyle = COLORS.vermilion;
+      ctx.stroke();
+
+      // Animated pressure needle
+      const needleA = startA + sweep * (pressure / 100);
+      ctx.save();
+      ctx.rotate(needleA);
+      ctx.beginPath();
+      ctx.moveTo(-10, -3);
+      ctx.lineTo(radius - 16, 0);
+      ctx.lineTo(-10, 3);
+      ctx.closePath();
+      ctx.fillStyle = pressure >= 75 || flash > 0.2 ? "#ff7b6b" : COLORS.parchment;
+      ctx.fill();
+      ctx.restore();
+
+      // Center cap
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fillStyle = bezelGrad;
+      ctx.fill();
+
+      // Digital pressure readout
+      ctx.font = `700 ${isHighlighted ? 16 : 13}px "Cascadia Code", Consolas, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = pressure >= 75 ? "#ff9e92" : COLORS.brassLight;
+      ctx.fillText(`${Math.round(pressure)}%`, 0, radius * 0.52);
+
+      // Label above gauge
+      ctx.font = '700 13px Georgia, serif';
+      ctx.fillStyle = isHighlighted ? COLORS.brassLight : "rgba(246, 223, 155, 0.72)";
+      ctx.fillText("PRESSURE", 0, -radius - 24);
 
       ctx.restore();
     }

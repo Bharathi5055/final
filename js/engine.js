@@ -28,6 +28,10 @@
       this.levelElapsed = 0;
       this.victoryTriggered = false;
       this._transitioningChallenge = false;
+      this.pressure = 0; // 0..100 (animated gauge value)
+      this.targetPressure = 0;
+      this.pressureShake = 0; // decaying shake intensity
+      this.pressureFlash = 0; // decaying crimson/gold feedback flash
       this.settings = {
         compassSpeedMultiplier: 1,
         showChartGrid: true,
@@ -134,7 +138,37 @@
         this.levelElapsed = 0;
       }
 
+      this.targetPressure = level.usePressureGauge ? 15 : 0;
+      this.pressure = this.targetPressure;
+      this.pressureShake = 0;
+      this.pressureFlash = 0;
+
       this._syncHud(true);
+    }
+
+    registerMistake() {
+      const amount = this.currentLevel && this.currentLevel.usePressureGauge ? 22 : 12;
+      this.targetPressure = Math.min(100, this.targetPressure + amount);
+      this.pressureShake = 1;
+      this.pressureFlash = 1;
+
+      const overheated = this.targetPressure >= 100;
+      if (overheated) {
+        // Vent pressure and reset the active challenge's starting value
+        const ch = this.getActiveChallenge();
+        if (ch) {
+          this.abacus.setValue(ch.startValue || 0);
+        }
+        this.targetPressure = 25;
+        this._syncHud(true);
+        this._emitSnapshot();
+      }
+      return { pressure: Math.round(this.targetPressure), overheated: overheated };
+    }
+
+    releasePressure() {
+      this.targetPressure = Math.max(0, this.targetPressure - 25);
+      this.pressureFlash = 0.35;
     }
 
     advanceToNextChallenge() {
@@ -457,6 +491,12 @@
       });
       this.abacus.update(dt);
 
+      // Smoothly animate central pressure gauge needle and feedback decay
+      const pLerp = 1 - Math.exp(-7 * dt);
+      this.pressure += (this.targetPressure - this.pressure) * pLerp;
+      this.pressureShake = Math.max(0, this.pressureShake - dt * 2.4);
+      this.pressureFlash = Math.max(0, this.pressureFlash - dt * 1.8);
+
       if (this.state === STATES.PLAYING) {
         this._syncHud(false);
         this.checkVictory();
@@ -521,7 +561,10 @@
         state: this.state,
         settings: this.settings,
         currentLevel: this.currentLevel,
-        activeChallenge: this.getActiveChallenge()
+        activeChallenge: this.getActiveChallenge(),
+        pressure: this.pressure,
+        pressureShake: this.pressureShake,
+        pressureFlash: this.pressureFlash
       });
 
       this.rafId = root.requestAnimationFrame(this._loop);

@@ -230,9 +230,10 @@
       },
       {
         id: 7,
-        title: "Tempest Channel",
-        subtitle: "Rough Northern Crossing",
+        title: "Pressure Gauge Challenges",
+        subtitle: "Watch the Boiler Needle",
         difficulty: "Hard",
+        usePressureGauge: true,
         targetBearing: 315,
         targetCardinal: "NW",
         targetAbacus: 4805,
@@ -241,8 +242,8 @@
         challenges: [
           {
             id: "7-1",
-            title: "Storm Barometer",
-            instruction: "Start at 5230 units. Subtract 425 after the squall passes.",
+            title: "Vent the Main Valve",
+            instruction: "Release steam pressure: start at 5230 PSI, subtract 425, then click Check. Mistakes raise pressure!",
             startValue: 5230,
             expression: "5230 - 425",
             answer: 4805,
@@ -251,8 +252,8 @@
           },
           {
             id: "7-2",
-            title: "Ballast Trim",
-            instruction: "Begin at 2648 pounds. Add 1877 to stabilize the hull.",
+            title: "Reserve Tank Balance",
+            instruction: "Start at 2648 PSI. Add 1877 to hit 4525 PSI before the pressure gauge hits 100%!",
             startValue: 2648,
             expression: "2648 + 1877",
             answer: 4525,
