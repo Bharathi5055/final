@@ -1,0 +1,252 @@
+/**
+ * Compass Abacus — Core Game Loop, State Machine & Input Handling
+ */
+(function (root) {
+  "use strict";
+
+  const CompassAbacus = (root.CompassAbacus = root.CompassAbacus || {});
+  const { STATES, MAX_DELTA_SECONDS, COMPASS } = CompassAbacus.Config;
+
+  class GameEngine {
+    constructor(canvas, audio, uiCallbacks) {
+      this.canvas = canvas;
+      this.audio = audio;
+      this.ui = uiCallbacks || {};
+
+      this.renderer = new CompassAbacus.Renderer(canvas);
+      this.compass = new CompassAbacus.CompassEntity();
+      this.abacus = new CompassAbacus.AbacusEntity();
+
+      this.state = STATES.MENU;
+      this.elapsed = 0;
+      this.lastTimestamp = 0;
+      this.rafId = null;
+      this.keys = new Set();
+
+      this._lastBearingText = "";
+      this._lastAbacusText = "";
+
+      this._onResize = this._handleResize.bind(this);
+      this._onKeyDown = this._handleKeyDown.bind(this);
+      this._onKeyUp = this._handleKeyUp.bind(this);
+      this._onPointerDown = this._handlePointerDown.bind(this);
+      this._onPointerMove = this._handlePointerMove.bind(this);
+      this._onPointerUp = this._handlePointerUp.bind(this);
+      this._loop = this._tick.bind(this);
+    }
+
+    start() {
+      this._bindEvents();
+      this._syncHud(true);
+      this.lastTimestamp = performance.now();
+      this.rafId = root.requestAnimationFrame(this._loop);
+    }
+
+    destroy() {
+      if (this.rafId !== null) {
+        root.cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this._unbindEvents();
+    }
+
+    setState(nextState) {
+      this.state = nextState;
+      this.keys.clear();
+      this.compass.isDragging = false;
+      if (typeof this.ui.onStateChange === "function") {
+        this.ui.onStateChange(nextState);
+      }
+    }
+
+    resetInstruments() {
+      this.compass.reset();
+      this.abacus.reset();
+      this.audio.playResetChime();
+      this._syncHud(true);
+    }
+
+    _bindEvents() {
+      root.addEventListener("resize", this._onResize);
+      root.addEventListener("keydown", this._onKeyDown);
+      root.addEventListener("keyup", this._onKeyUp);
+      this.canvas.addEventListener("pointerdown", this._onPointerDown);
+      root.addEventListener("pointermove", this._onPointerMove);
+      root.addEventListener("pointerup", this._onPointerUp);
+    }
+
+    _unbindEvents() {
+      root.removeEventListener("resize", this._onResize);
+      root.removeEventListener("keydown", this._onKeyDown);
+      root.removeEventListener("keyup", this._onKeyUp);
+      this.canvas.removeEventListener("pointerdown", this._onPointerDown);
+      root.removeEventListener("pointermove", this._onPointerMove);
+      root.removeEventListener("pointerup", this._onPointerUp);
+    }
+
+    _handleResize() {
+      this.renderer.resize();
+    }
+
+    _handleKeyDown(e) {
+      this.audio.unlock();
+      const key = e.key.toLowerCase();
+
+      if (key === "m") {
+        if (typeof this.ui.onToggleMute === "function") this.ui.onToggleMute();
+        return;
+      }
+      if (key === "f") {
+        if (typeof this.ui.onToggleFullscreen === "function") this.ui.onToggleFullscreen();
+        return;
+      }
+      if (key === "escape" || key === "p") {
+        if (this.state === STATES.PLAYING) {
+          this.setState(STATES.PAUSED);
+        } else if (this.state === STATES.PAUSED) {
+          this.setState(STATES.PLAYING);
+        }
+        return;
+      }
+
+      if (this.state !== STATES.PLAYING) return;
+
+      if (key === "r") {
+        this.resetInstruments();
+        return;
+      }
+
+      // Number keys 1-5 increment the corresponding abacus rod
+      if (key >= "1" && key <= "5" && !e.repeat) {
+        const rodIdx = parseInt(key, 10) - 1;
+        const isHeaven = this.abacus.incrementRod(rodIdx);
+        this.audio.playBeadClick(isHeaven);
+        this._syncHud(true);
+        return;
+      }
+
+      if (key === "arrowleft" || key === "arrowright" || key === "a" || key === "d") {
+        e.preventDefault();
+        this.keys.add(key);
+      }
+    }
+
+    _handleKeyUp(e) {
+      this.keys.delete(e.key.toLowerCase());
+    }
+
+    _handlePointerDown(e) {
+      if (this.state !== STATES.PLAYING) return;
+      this.audio.unlock();
+
+      const pt = this.renderer.clientToStage(e.clientX, e.clientY);
+
+      const beadHit = this.abacus.hitTestBead(pt.x, pt.y);
+      if (beadHit) {
+        const isHeaven = this.abacus.toggleBead(beadHit);
+        this.audio.playBeadClick(isHeaven);
+        this._syncHud(true);
+        return;
+      }
+
+      if (this.compass.hitTest(pt.x, pt.y)) {
+        this.compass.isDragging = true;
+        this.compass.dragOffsetDeg = this.compass.pointerAngleDeg(pt.x, pt.y) - this.compass.targetAngle;
+        this.canvas.style.cursor = "grabbing";
+      }
+    }
+
+    _handlePointerMove(e) {
+      const pt = this.renderer.clientToStage(e.clientX, e.clientY);
+
+      if (this.state !== STATES.PLAYING) {
+        this.compass.isHovered = false;
+        this.abacus.hoverBead = null;
+        this.canvas.style.cursor = "default";
+        return;
+      }
+
+      if (this.compass.isDragging) {
+        this.compass.targetAngle = this.compass.pointerAngleDeg(pt.x, pt.y) - this.compass.dragOffsetDeg;
+        this._syncHud(false);
+        return;
+      }
+
+      const beadHit = this.abacus.hitTestBead(pt.x, pt.y);
+      this.abacus.hoverBead = beadHit;
+      this.compass.isHovered = !beadHit && this.compass.hitTest(pt.x, pt.y);
+
+      if (beadHit) {
+        this.canvas.style.cursor = "pointer";
+      } else if (this.compass.isHovered) {
+        this.canvas.style.cursor = "grab";
+      } else {
+        this.canvas.style.cursor = "default";
+      }
+    }
+
+    _handlePointerUp() {
+      if (this.compass.isDragging) {
+        this.compass.isDragging = false;
+        this.canvas.style.cursor = this.compass.isHovered ? "grab" : "default";
+      }
+    }
+
+    _update(dt) {
+      this.elapsed += dt;
+
+      if (this.state === STATES.MENU) {
+        // Gentle idle drift on the title screen
+        this.compass.rotateBy(dt * 8);
+      } else if (this.state === STATES.PLAYING) {
+        let dir = 0;
+        if (this.keys.has("arrowleft") || this.keys.has("a")) dir -= 1;
+        if (this.keys.has("arrowright") || this.keys.has("d")) dir += 1;
+        if (dir !== 0) {
+          this.compass.rotateBy(dir * COMPASS.KEY_ROTATE_SPEED_DEG * dt);
+        }
+      }
+
+      this.compass.update(dt, () => {
+        if (this.state === STATES.PLAYING) {
+          this.audio.playCompassTick();
+        }
+      });
+      this.abacus.update(dt);
+
+      if (this.state === STATES.PLAYING) {
+        this._syncHud(false);
+      }
+    }
+
+    _syncHud(force) {
+      const bearing = this.compass.getBearingText();
+      const abacusVal = this.abacus.getFormattedValue();
+      if (force || bearing !== this._lastBearingText || abacusVal !== this._lastAbacusText) {
+        this._lastBearingText = bearing;
+        this._lastAbacusText = abacusVal;
+        if (typeof this.ui.onHudUpdate === "function") {
+          this.ui.onHudUpdate(bearing, abacusVal);
+        }
+      }
+    }
+
+    _tick(timestamp) {
+      const rawDt = (timestamp - this.lastTimestamp) / 1000;
+      this.lastTimestamp = timestamp;
+      const dt = Math.min(Math.max(rawDt, 0), MAX_DELTA_SECONDS);
+
+      this._update(dt);
+      this.renderer.render({
+        elapsed: this.elapsed,
+        compass: this.compass,
+        abacus: this.abacus,
+        state: this.state
+      });
+
+      this.rafId = root.requestAnimationFrame(this._loop);
+    }
+  }
+
+  CompassAbacus.GameEngine = GameEngine;
+})(window);
