@@ -48,6 +48,7 @@
       this._onPointerDown = this._handlePointerDown.bind(this);
       this._onPointerMove = this._handlePointerMove.bind(this);
       this._onPointerUp = this._handlePointerUp.bind(this);
+      this._onPointerCancel = this._handlePointerCancel.bind(this);
       this._loop = this._tick.bind(this);
     }
 
@@ -70,6 +71,7 @@
       this.state = nextState;
       this.keys.clear();
       this.compass.isDragging = false;
+      this.abacus.cancelBeadDrag();
       if (typeof this.ui.onStateChange === "function") {
         this.ui.onStateChange(nextState);
       }
@@ -80,6 +82,7 @@
       if (this.modalOpen) {
         this.keys.clear();
         this.compass.isDragging = false;
+        this.abacus.cancelBeadDrag();
       }
     }
 
@@ -167,6 +170,7 @@
       this.canvas.addEventListener("pointerdown", this._onPointerDown);
       root.addEventListener("pointermove", this._onPointerMove);
       root.addEventListener("pointerup", this._onPointerUp);
+      root.addEventListener("pointercancel", this._onPointerCancel);
     }
 
     _unbindEvents() {
@@ -176,6 +180,7 @@
       this.canvas.removeEventListener("pointerdown", this._onPointerDown);
       root.removeEventListener("pointermove", this._onPointerMove);
       root.removeEventListener("pointerup", this._onPointerUp);
+      root.removeEventListener("pointercancel", this._onPointerCancel);
     }
 
     _handleResize() {
@@ -235,16 +240,21 @@
     }
 
     _handlePointerDown(e) {
-      if (this.state !== STATES.PLAYING) return;
+      if (this.state !== STATES.PLAYING || this.modalOpen) return;
       this.audio.unlock();
 
       const pt = this.renderer.clientToStage(e.clientX, e.clientY);
 
       const beadHit = this.abacus.hitTestBead(pt.x, pt.y);
       if (beadHit) {
-        const isHeaven = this.abacus.toggleBead(beadHit);
-        this.audio.playBeadClick(isHeaven);
-        this._syncHud(true);
+        this.abacus.startBeadDrag(beadHit, pt.y, e.pointerId);
+        this.abacus.hoverBead = beadHit;
+        this.canvas.style.cursor = "grabbing";
+        try {
+          this.canvas.setPointerCapture(e.pointerId);
+        } catch (_err) {
+          // Safe fallback on browsers without pointer capture
+        }
         return;
       }
 
@@ -260,17 +270,30 @@
         this.compass.isDragging = true;
         this.compass.dragOffsetDeg = this.compass.pointerAngleDeg(pt.x, pt.y) - this.compass.targetAngle;
         this.canvas.style.cursor = "grabbing";
+        try {
+          this.canvas.setPointerCapture(e.pointerId);
+        } catch (_err) {}
       }
     }
 
     _handlePointerMove(e) {
       const pt = this.renderer.clientToStage(e.clientX, e.clientY);
 
-      if (this.state !== STATES.PLAYING) {
+      if (this.state !== STATES.PLAYING || this.modalOpen) {
         this.compass.isHovered = false;
         this.abacus.hoverBead = null;
         this.abacus.hoverStep = null;
         this.canvas.style.cursor = "default";
+        return;
+      }
+
+      // Active bead dragging along the rod (mouse & touch)
+      if (this.abacus.dragState && this.abacus.dragState.pointerId === e.pointerId) {
+        const res = this.abacus.updateBeadDrag(pt.y);
+        if (res.changed) {
+          this.audio.playBeadClick(res.isHeaven);
+          this._syncHud(true);
+        }
         return;
       }
 
@@ -286,7 +309,9 @@
       this.abacus.hoverStep = stepHit;
       this.compass.isHovered = !beadHit && !stepHit && this.compass.hitTest(pt.x, pt.y);
 
-      if (beadHit || stepHit) {
+      if (beadHit) {
+        this.canvas.style.cursor = "grab";
+      } else if (stepHit) {
         this.canvas.style.cursor = "pointer";
       } else if (this.compass.isHovered) {
         this.canvas.style.cursor = "grab";
@@ -295,11 +320,35 @@
       }
     }
 
-    _handlePointerUp() {
+    _handlePointerUp(e) {
+      if (this.abacus.dragState && (!e || this.abacus.dragState.pointerId === e.pointerId)) {
+        const res = this.abacus.endBeadDrag();
+        if (res.changed) {
+          this.audio.playBeadClick(res.isHeaven);
+          this._syncHud(true);
+        }
+        this.canvas.style.cursor = this.abacus.hoverBead ? "grab" : "default";
+        try {
+          if (e) this.canvas.releasePointerCapture(e.pointerId);
+        } catch (_err) {}
+        return;
+      }
+
       if (this.compass.isDragging) {
         this.compass.isDragging = false;
         this.canvas.style.cursor = this.compass.isHovered ? "grab" : "default";
+        try {
+          if (e) this.canvas.releasePointerCapture(e.pointerId);
+        } catch (_err) {}
       }
+    }
+
+    _handlePointerCancel(e) {
+      if (this.abacus.dragState && (!e || this.abacus.dragState.pointerId === e.pointerId)) {
+        this.abacus.cancelBeadDrag();
+      }
+      this.compass.isDragging = false;
+      this.canvas.style.cursor = "default";
     }
 
     _update(dt) {

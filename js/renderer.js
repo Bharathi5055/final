@@ -895,17 +895,20 @@
       });
 
       // Draw movable soroban beads on each column
+      const drag = abacus.dragState;
       rods.forEach((rod, rIdx) => {
         // Upper 5-value heaven bead
         const hy = abacus.getHeavenBeadY(rod, rod.heavenPos);
-        const hHover = hoverBead && hoverBead.rodIndex === rIdx && hoverBead.isHeaven;
+        const hDragging = drag && drag.isHeaven && drag.rodIndex === rIdx;
+        const hHover = hDragging || (hoverBead && hoverBead.rodIndex === rIdx && hoverBead.isHeaven);
         this._drawBead(ctx, rod.x, hy, beadRx, beadRy, rod.heavenActive, hHover, true);
 
         // Lower 1-value earth beads
         for (let b = 0; b < abacus.earthCount; b++) {
           const ey = abacus.getEarthBeadY(b, rod.earthPos[b]);
           const eActive = b < rod.earthActiveCount;
-          const eHover = hoverBead && hoverBead.rodIndex === rIdx && !hoverBead.isHeaven && hoverBead.earthIndex === b;
+          const eDragging = drag && !drag.isHeaven && drag.rodIndex === rIdx && drag.groupIndices.includes(b);
+          const eHover = eDragging || (hoverBead && hoverBead.rodIndex === rIdx && !hoverBead.isHeaven && hoverBead.earthIndex === b);
           this._drawBead(ctx, rod.x, ey, beadRx, beadRy, eActive, eHover, false);
         }
 

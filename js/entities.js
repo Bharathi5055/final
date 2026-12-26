@@ -96,6 +96,7 @@
       this.placeLabels = ["10,000", "1,000", "100", "10", "1"];
       this.hoverBead = null; // { rodIndex, isHeaven, earthIndex }
       this.hoverStep = null; // { rodIndex, delta }
+      this.dragState = null; // Active bead drag state for mouse & touch
 
       this.rods = [];
       for (let i = 0; i < this.rodCount; i++) {
@@ -112,6 +113,7 @@
     }
 
     reset() {
+      this.dragState = null;
       this.rods.forEach((rod) => {
         rod.heavenActive = false;
         rod.earthActiveCount = 0;
@@ -171,17 +173,165 @@
     }
 
     update(dt) {
-      const speed = 1 - Math.exp(-18 * dt);
+      const speed = 1 - Math.exp(-20 * dt);
+      const drag = this.dragState;
+
       for (let r = 0; r < this.rods.length; r++) {
         const rod = this.rods[r];
-        const targetH = rod.heavenActive ? 1 : 0;
-        rod.heavenPos += (targetH - rod.heavenPos) * speed;
+        const draggingThisHeaven = drag && drag.rodIndex === r && drag.isHeaven;
+        if (!draggingThisHeaven) {
+          const targetH = rod.heavenActive ? 1 : 0;
+          rod.heavenPos += (targetH - rod.heavenPos) * speed;
+        }
 
         for (let b = 0; b < this.earthCount; b++) {
-          const targetE = b < rod.earthActiveCount ? 1 : 0;
-          rod.earthPos[b] += (targetE - rod.earthPos[b]) * speed;
+          const inDraggedGroup = drag && !drag.isHeaven && drag.rodIndex === r && drag.groupIndices.includes(b);
+          if (!inDraggedGroup) {
+            const targetE = b < rod.earthActiveCount ? 1 : 0;
+            rod.earthPos[b] += (targetE - rod.earthPos[b]) * speed;
+          }
         }
       }
+    }
+
+    startBeadDrag(hit, pointerY, pointerId) {
+      if (!hit) return null;
+      const rod = this.rods[hit.rodIndex];
+      if (!rod) return null;
+
+      if (hit.isHeaven) {
+        const startProgress = rod.heavenPos;
+        const restY = this.getHeavenBeadY(rod, 0);
+        const activeY = this.getHeavenBeadY(rod, 1);
+        this.dragState = {
+          pointerId: pointerId,
+          rodIndex: hit.rodIndex,
+          isHeaven: true,
+          earthIndex: -1,
+          groupIndices: [],
+          startY: pointerY,
+          startProgress: startProgress,
+          currentProgress: startProgress,
+          travelY: activeY - restY, // positive (downward = active)
+          moved: false,
+          initialActive: rod.heavenActive
+        };
+        return this.dragState;
+      }
+
+      const idx = hit.earthIndex;
+      const isCurrentlyActive = idx < rod.earthActiveCount;
+      // Moving upward activates the bead + inactive beads above it;
+      // Moving downward deactivates the bead + active beads below it.
+      const groupIndices = [];
+      if (isCurrentlyActive) {
+        for (let b = idx; b < rod.earthActiveCount; b++) {
+          groupIndices.push(b);
+        }
+      } else {
+        for (let b = rod.earthActiveCount; b <= idx; b++) {
+          groupIndices.push(b);
+        }
+      }
+
+      const restY = this.getEarthBeadY(idx, 0);
+      const activeY = this.getEarthBeadY(idx, 1);
+      const startProgress = rod.earthPos[idx];
+
+      this.dragState = {
+        pointerId: pointerId,
+        rodIndex: hit.rodIndex,
+        isHeaven: false,
+        earthIndex: idx,
+        groupIndices: groupIndices,
+        startY: pointerY,
+        startProgress: startProgress,
+        currentProgress: startProgress,
+        travelY: activeY - restY, // negative (upward = active)
+        moved: false,
+        initialActive: isCurrentlyActive
+      };
+      return this.dragState;
+    }
+
+    updateBeadDrag(pointerY) {
+      const drag = this.dragState;
+      if (!drag) return { changed: false, isHeaven: false };
+
+      const rod = this.rods[drag.rodIndex];
+      if (!rod) return { changed: false, isHeaven: false };
+
+      const deltaY = pointerY - drag.startY;
+      if (Math.abs(deltaY) > 6) {
+        drag.moved = true;
+      }
+
+      const travel = drag.travelY || 1;
+      const nextProgress = Math.max(0, Math.min(1, drag.startProgress + deltaY / travel));
+      drag.currentProgress = nextProgress;
+
+      let changed = false;
+
+      if (drag.isHeaven) {
+        rod.heavenPos = nextProgress;
+        const shouldBeActive = nextProgress >= 0.5;
+        if (rod.heavenActive !== shouldBeActive) {
+          rod.heavenActive = shouldBeActive;
+          changed = true;
+        }
+        return { changed: changed, isHeaven: true };
+      }
+
+      // Slide the entire connected group smoothly along the rod
+      for (let i = 0; i < drag.groupIndices.length; i++) {
+        const bIdx = drag.groupIndices[i];
+        rod.earthPos[bIdx] = nextProgress;
+      }
+
+      // Update live column value when crossing the halfway point
+      const prevCount = rod.earthActiveCount;
+      if (nextProgress >= 0.5) {
+        // Group is pushed up against the beam -> ensure all beads up to earthIndex are active
+        if (drag.initialActive) {
+          // If dragging an already-active bead back above 0.5, keep original active group
+          const maxIdx = drag.groupIndices[drag.groupIndices.length - 1];
+          rod.earthActiveCount = Math.max(rod.earthActiveCount, maxIdx + 1);
+        } else {
+          rod.earthActiveCount = Math.max(rod.earthActiveCount, drag.earthIndex + 1);
+        }
+      } else {
+        // Group is pulled down away from the beam -> deactivate from earthIndex downward
+        rod.earthActiveCount = Math.min(rod.earthActiveCount, drag.earthIndex);
+      }
+
+      if (rod.earthActiveCount !== prevCount) {
+        changed = true;
+      }
+      return { changed: changed, isHeaven: false };
+    }
+
+    endBeadDrag() {
+      const drag = this.dragState;
+      if (!drag) return { toggled: false, changed: false, isHeaven: false };
+
+      this.dragState = null;
+
+      // Short click / tap toggles the bead cleanly
+      if (!drag.moved) {
+        const isHeaven = this.toggleBead({
+          rodIndex: drag.rodIndex,
+          isHeaven: drag.isHeaven,
+          earthIndex: drag.earthIndex
+        });
+        return { toggled: true, changed: true, isHeaven: Boolean(isHeaven) };
+      }
+
+      // Drag already updated state live as it crossed 0.5; spring animation settles position
+      return { toggled: false, changed: false, isHeaven: drag.isHeaven };
+    }
+
+    cancelBeadDrag() {
+      this.dragState = null;
     }
 
     getMedallionY() {
