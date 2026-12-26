@@ -33,12 +33,13 @@
       <div class="hud-group hud-center">
         <div class="objective-banner">
           <div class="obj-level-row">
-            <span id="hud-level-name" class="obj-level-name">Voyage 1 · Harbor Watch</span>
+            <span id="hud-level-name" class="obj-level-name">Voyage 1 · Challenge 1/2</span>
             <span id="hud-timer" class="obj-timer">00:00</span>
           </div>
+          <div id="hud-instruction" class="obj-instruction">Start at 8 on the abacus. Add 7 coils of rope to ready the ship.</div>
           <div class="obj-targets">
-            <span id="obj-target-bearing" class="obj-pill">Target: 000° N</span>
-            <span id="obj-target-abacus" class="obj-pill">Target: 00015</span>
+            <span id="obj-target-bearing" class="obj-pill">Course: 000° N</span>
+            <span id="obj-target-abacus" class="obj-pill">Solve: 8 + 7</span>
           </div>
         </div>
       </div>
@@ -61,6 +62,11 @@
         </button>
       </div>
     </header>
+
+    <!-- Non-blocking challenge completion banner -->
+    <div id="challenge-toast" class="challenge-toast hidden" role="status" aria-live="polite">
+      Challenge Complete! Preparing next puzzle…
+    </div>
 
     <!-- Bottom control hint bar (visible during gameplay) -->
     <footer id="hud-footer" class="hud-footer hud-hidden">

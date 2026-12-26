@@ -28,127 +28,337 @@
       VICTORY: "VICTORY"
     }),
 
-    // 10 nautical adventure voyages with multi-column addition/subtraction equations
+    // 10 nautical adventure voyages with 2 unique mathematical challenges each (20 total)
     LEVELS: Object.freeze([
       {
         id: 1,
         title: "Harbor Watch",
         subtitle: "Calm Morning Departure",
         difficulty: "Easy",
-        expression: "8 + 7",
         targetBearing: 0,
         targetCardinal: "N",
         targetAbacus: 15,
         toleranceDeg: 6,
-        parSeconds: 30
+        parSeconds: 45,
+        challenges: [
+          {
+            id: "1-1",
+            title: "Anchor Lines",
+            instruction: "Start at 8 on the abacus. Add 7 coils of rope to ready the ship.",
+            startValue: 8,
+            expression: "8 + 7",
+            answer: 15,
+            targetBearing: 0,
+            targetCardinal: "N"
+          },
+          {
+            id: "1-2",
+            title: "Lantern Count",
+            instruction: "Start at 19 lanterns. Subtract 6 extinguished lanterns for dawn watch.",
+            startValue: 19,
+            expression: "19 - 6",
+            answer: 13,
+            targetBearing: 30,
+            targetCardinal: "NE"
+          }
+        ]
       },
       {
         id: 2,
         title: "Lighthouse Point",
         subtitle: "Coastal Marker Check",
         difficulty: "Easy",
-        expression: "56 - 14",
         targetBearing: 90,
         targetCardinal: "E",
         targetAbacus: 42,
         toleranceDeg: 6,
-        parSeconds: 35
+        parSeconds: 50,
+        challenges: [
+          {
+            id: "2-1",
+            title: "Buoy Tally",
+            instruction: "Begin at 24 buoys. Add 18 more sighted past the headland.",
+            startValue: 24,
+            expression: "24 + 18",
+            answer: 42,
+            targetBearing: 90,
+            targetCardinal: "E"
+          },
+          {
+            id: "2-2",
+            title: "Signal Flags",
+            instruction: "Start with 56 flags. Subtract 14 stowed in the locker.",
+            startValue: 56,
+            expression: "56 - 14",
+            answer: 42,
+            targetBearing: 60,
+            targetCardinal: "NE"
+          }
+        ]
       },
       {
         id: 3,
         title: "Tradewind Strait",
         subtitle: "Steady Eastern Current",
         difficulty: "Easy",
-        expression: "75 + 45",
         targetBearing: 180,
         targetCardinal: "S",
         targetAbacus: 120,
         toleranceDeg: 5,
-        parSeconds: 40
+        parSeconds: 60,
+        challenges: [
+          {
+            id: "3-1",
+            title: "Windward Leagues",
+            instruction: "Start at 75 leagues. Add 45 leagues carried by the tradewind.",
+            startValue: 75,
+            expression: "75 + 45",
+            answer: 120,
+            targetBearing: 180,
+            targetCardinal: "S"
+          },
+          {
+            id: "3-2",
+            title: "Water Casks",
+            instruction: "Start with 132 water casks. Subtract 38 issued to the crew.",
+            startValue: 132,
+            expression: "132 - 38",
+            answer: 94,
+            targetBearing: 150,
+            targetCardinal: "SE"
+          }
+        ]
       },
       {
         id: 4,
         title: "Coral Passage",
         subtitle: "Shallow Lagoon Soundings",
         difficulty: "Medium",
-        expression: "218 + 127",
         targetBearing: 135,
         targetCardinal: "SE",
         targetAbacus: 345,
         toleranceDeg: 5,
-        parSeconds: 45
+        parSeconds: 70,
+        challenges: [
+          {
+            id: "4-1",
+            title: "Leadline Sounding",
+            instruction: "Start at 218 fathoms total. Add 127 from the outer shoal chart.",
+            startValue: 218,
+            expression: "218 + 127",
+            answer: 345,
+            targetBearing: 135,
+            targetCardinal: "SE"
+          },
+          {
+            id: "4-2",
+            title: "Cargo Crates",
+            instruction: "Start with 410 crates. Subtract 145 unloaded at the reef dock.",
+            startValue: 410,
+            expression: "410 - 145",
+            answer: 265,
+            targetBearing: 120,
+            targetCardinal: "SE"
+          }
+        ]
       },
       {
         id: 5,
         title: "Siren’s Cove",
         subtitle: "Foggy Channel Approach",
         difficulty: "Medium",
-        expression: "950 - 270",
         targetBearing: 270,
         targetCardinal: "W",
         targetAbacus: 680,
         toleranceDeg: 5,
-        parSeconds: 50
+        parSeconds: 80,
+        challenges: [
+          {
+            id: "5-1",
+            title: "Bell Echoes",
+            instruction: "Start at 950 yards. Subtract 270 yards as the ship closes the cove.",
+            startValue: 950,
+            expression: "950 - 270",
+            answer: 680,
+            targetBearing: 270,
+            targetCardinal: "W"
+          },
+          {
+            id: "5-2",
+            title: "Chart Bearings",
+            instruction: "Begin at 386 units. Add 249 to calibrate the fog drift.",
+            startValue: 386,
+            expression: "386 + 249",
+            answer: 635,
+            targetBearing: 240,
+            targetCardinal: "SW"
+          }
+        ]
       },
       {
         id: 6,
         title: "Emerald Reef",
         subtitle: "Twilight Beacon Run",
         difficulty: "Medium",
-        expression: "840 + 410",
         targetBearing: 225,
         targetCardinal: "SW",
         targetAbacus: 1250,
         toleranceDeg: 4,
-        parSeconds: 60
+        parSeconds: 90,
+        challenges: [
+          {
+            id: "6-1",
+            title: "Beacon Distance",
+            instruction: "Start at 840 paces. Add 410 paces to reach the twin beacon.",
+            startValue: 840,
+            expression: "840 + 410",
+            answer: 1250,
+            targetBearing: 225,
+            targetCardinal: "SW"
+          },
+          {
+            id: "6-2",
+            title: "Tide Offset",
+            instruction: "Start at 1120 units. Subtract 365 for the receding ebb tide.",
+            startValue: 1120,
+            expression: "1120 - 365",
+            answer: 755,
+            targetBearing: 200,
+            targetCardinal: "S"
+          }
+        ]
       },
       {
         id: 7,
         title: "Tempest Channel",
         subtitle: "Rough Northern Crossing",
         difficulty: "Hard",
-        expression: "5230 - 425",
         targetBearing: 315,
         targetCardinal: "NW",
         targetAbacus: 4805,
         toleranceDeg: 4,
-        parSeconds: 70
+        parSeconds: 105,
+        challenges: [
+          {
+            id: "7-1",
+            title: "Storm Barometer",
+            instruction: "Start at 5230 units. Subtract 425 after the squall passes.",
+            startValue: 5230,
+            expression: "5230 - 425",
+            answer: 4805,
+            targetBearing: 315,
+            targetCardinal: "NW"
+          },
+          {
+            id: "7-2",
+            title: "Ballast Trim",
+            instruction: "Begin at 2648 pounds. Add 1877 to stabilize the hull.",
+            startValue: 2648,
+            expression: "2648 + 1877",
+            answer: 4525,
+            targetBearing: 330,
+            targetCardinal: "NW"
+          }
+        ]
       },
       {
         id: 8,
         title: "Obsidian Atoll",
         subtitle: "Midnight Star Sighting",
         difficulty: "Hard",
-        expression: "4867 + 2475",
         targetBearing: 60,
         targetCardinal: "NE",
         targetAbacus: 7342,
         toleranceDeg: 4,
-        parSeconds: 80
+        parSeconds: 120,
+        challenges: [
+          {
+            id: "8-1",
+            title: "Sextant Arc",
+            instruction: "Start at 4867 ticks. Add 2475 ticks from the north star fix.",
+            startValue: 4867,
+            expression: "4867 + 2475",
+            answer: 7342,
+            targetBearing: 60,
+            targetCardinal: "NE"
+          },
+          {
+            id: "8-2",
+            title: "Logbook Drift",
+            instruction: "Start at 8004 leagues. Subtract 2568 logged since midnight.",
+            startValue: 8004,
+            expression: "8004 - 2568",
+            answer: 5436,
+            targetBearing: 75,
+            targetCardinal: "E"
+          }
+        ]
       },
       {
         id: 9,
         title: "Maelstrom Gate",
         subtitle: "Precision Tide Reckoning",
         difficulty: "Hard",
-        expression: "12400 - 2882",
         targetBearing: 210,
         targetCardinal: "SW",
         targetAbacus: 9518,
         toleranceDeg: 3,
-        parSeconds: 90
+        parSeconds: 135,
+        challenges: [
+          {
+            id: "9-1",
+            title: "Vortex Depth",
+            instruction: "Start at 12400. Subtract 2882 to find the safe ridge depth.",
+            startValue: 12400,
+            expression: "12400 - 2882",
+            answer: 9518,
+            targetBearing: 210,
+            targetCardinal: "SW"
+          },
+          {
+            id: "9-2",
+            title: "Double Current",
+            instruction: "Start at 6125. Add 1940, then subtract 1355 for cross-currents.",
+            startValue: 6125,
+            expression: "6125 + 1940 - 1355",
+            answer: 6710,
+            targetBearing: 195,
+            targetCardinal: "S"
+          }
+        ]
       },
       {
         id: 10,
         title: "Cartographer’s Crown",
         subtitle: "Master Navigator’s Trial",
         difficulty: "Master",
-        expression: "8765 + 4580 - 1000",
         targetBearing: 45,
         targetCardinal: "NE",
         targetAbacus: 12345,
         toleranceDeg: 3,
-        parSeconds: 105
+        parSeconds: 150,
+        challenges: [
+          {
+            id: "10-1",
+            title: "Meridian Sum",
+            instruction: "Start at 8765. Add 4580, then subtract 1000 to lock the royal chart.",
+            startValue: 8765,
+            expression: "8765 + 4580 - 1000",
+            answer: 12345,
+            targetBearing: 45,
+            targetCardinal: "NE"
+          },
+          {
+            id: "10-2",
+            title: "Grand Expedition",
+            instruction: "Start at 25400. Subtract 9680, then add 4325 for the final fleet ledger.",
+            startValue: 25400,
+            expression: "25400 - 9680 + 4325",
+            answer: 20045,
+            targetBearing: 350,
+            targetCardinal: "N"
+          }
+        ]
       }
     ]),
 

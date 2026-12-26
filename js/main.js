@@ -67,9 +67,12 @@
     const hudBearing = byId("hud-bearing");
     const hudAbacus = byId("hud-abacus");
     const hudLevelName = byId("hud-level-name");
+    const hudInstruction = byId("hud-instruction");
     const hudTimer = byId("hud-timer");
     const objTargetBearing = byId("obj-target-bearing");
     const objTargetAbacus = byId("obj-target-abacus");
+    const challengeToast = byId("challenge-toast");
+    let toastTimer = null;
 
     // Screen overlays
     const screens = {
@@ -187,6 +190,7 @@
         if (!engine.victoryTriggered) {
           const snap = engine.getLevelSnapshot();
           progress.inProgress[snap.levelId] = {
+            challengeIndex: snap.challengeIndex,
             bearing: snap.bearing,
             abacusValue: snap.abacusValue,
             elapsedSec: snap.elapsedSec
@@ -268,9 +272,10 @@
         if (record && record.completed) {
           statusText = `Completed · Best ${formatTime(record.bestTimeSec)}`;
         } else if (saved) {
-          statusText = `Resume · ${formatTime(saved.elapsedSec)}`;
+          const chNum = (saved.challengeIndex || 0) + 1;
+          statusText = `Resume Ch.${chNum}/2 · ${formatTime(saved.elapsedSec)}`;
         } else if (unlocked) {
-          statusText = "Ready to Sail";
+          statusText = "2 Challenges · Ready";
         }
 
         card.innerHTML = `
@@ -378,6 +383,27 @@
       navigateTo(STATES.MENU, { clearHistory: true });
     }
 
+    function syncObjectiveBanner(level, ch, chIdx, bearingMatch, abacusMatch) {
+      if (!level || !ch) return;
+      const totalCh = Array.isArray(level.challenges) ? level.challenges.length : 1;
+      hudLevelName.textContent = `Voyage ${level.id} · ${level.title} (Ch. ${chIdx + 1}/${totalCh})`;
+      hudInstruction.textContent = ch.instruction || "";
+      objTargetBearing.textContent = `Course: ${formatBearing(ch.targetBearing, ch.targetCardinal)}${bearingMatch ? " ✓" : ""}`;
+      objTargetAbacus.textContent = abacusMatch
+        ? `${ch.expression} = ${ch.answer} ✓`
+        : `Solve: ${ch.expression}`;
+    }
+
+    function showChallengeToast(text) {
+      if (toastTimer) clearTimeout(toastTimer);
+      challengeToast.textContent = text;
+      challengeToast.classList.remove("hidden");
+      toastTimer = setTimeout(function () {
+        challengeToast.classList.add("hidden");
+        toastTimer = null;
+      }, 1500);
+    }
+
     function startLevel(levelId, resumeSaved) {
       const level = getLevelById(levelId);
       progress.lastLevelId = level.id;
@@ -390,10 +416,7 @@
       }
 
       engine.loadLevel(level, snapshot);
-      const exprText = level.expression ? `${level.expression} = ?` : formatAbacus(level.targetAbacus);
-      hudLevelName.textContent = `Voyage ${level.id} · ${level.title}`;
-      objTargetBearing.textContent = `Course: ${formatBearing(level.targetBearing, level.targetCardinal)}`;
-      objTargetAbacus.textContent = `Solve: ${exprText}`;
+      syncObjectiveBanner(level, engine.getActiveChallenge(), engine.challengeIndex, false, false);
 
       navHistory = [STATES.MENU, STATES.LEVEL_SELECT];
       settingsOpen = false;
@@ -535,12 +558,21 @@
       onProgressSnapshot: function (snap) {
         if (!snap) return;
         progress.inProgress[snap.levelId] = {
+          challengeIndex: snap.challengeIndex,
           bearing: snap.bearing,
           abacusValue: snap.abacusValue,
           elapsedSec: snap.elapsedSec
         };
         progress.lastLevelId = snap.levelId;
         saveProgress();
+      },
+      onChallengeComplete: function (info) {
+        showChallengeToast(`Challenge ${info.challengeIndex + 1} Complete! Starting Challenge ${info.challengeIndex + 2}…`);
+        setTimeout(function () {
+          if (engine.state === STATES.PLAYING && engine.currentLevel && engine.currentLevel.id === info.level.id) {
+            engine.advanceToNextChallenge();
+          }
+        }, 1250);
       },
       onHudUpdate: function (data) {
         hudBearing.textContent = data.bearing;
@@ -552,11 +584,13 @@
         objTargetBearing.classList.toggle("matched", Boolean(data.bearingMatch));
         objTargetAbacus.classList.toggle("matched", Boolean(data.abacusMatch));
 
-        if (data.level && data.level.expression) {
-          objTargetAbacus.textContent = data.abacusMatch
-            ? `${data.level.expression} = ${data.level.targetAbacus} ✓`
-            : `Solve: ${data.level.expression}`;
-        }
+        syncObjectiveBanner(
+          data.level,
+          data.challenge,
+          data.challengeIndex || 0,
+          Boolean(data.bearingMatch),
+          Boolean(data.abacusMatch)
+        );
       },
       onVictory: handleVictory,
       onToggleMute: toggleSound,
@@ -572,11 +606,7 @@
     // Load last active level metadata (without entering gameplay yet)
     const initialLevel = getLevelById(progress.lastLevelId || 1);
     engine.loadLevel(initialLevel, progress.inProgress[initialLevel.id] || null);
-    hudLevelName.textContent = `Voyage ${initialLevel.id} · ${initialLevel.title}`;
-    objTargetBearing.textContent = `Course: ${formatBearing(initialLevel.targetBearing, initialLevel.targetCardinal)}`;
-    objTargetAbacus.textContent = initialLevel.expression
-      ? `Solve: ${initialLevel.expression}`
-      : `Target: ${formatAbacus(initialLevel.targetAbacus)}`;
+    syncObjectiveBanner(initialLevel, engine.getActiveChallenge(), engine.challengeIndex, false, false);
 
     // Wire Home buttons
     btnPlay.addEventListener("click", function () {

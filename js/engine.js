@@ -24,8 +24,10 @@
       this.state = STATES.MENU;
       this.modalOpen = false;
       this.currentLevel = LEVELS[0];
+      this.challengeIndex = 0;
       this.levelElapsed = 0;
       this.victoryTriggered = false;
+      this._transitioningChallenge = false;
       this.settings = {
         compassSpeedMultiplier: 1,
         showChartGrid: true,
@@ -91,29 +93,66 @@
       Object.assign(this.settings, partial);
     }
 
+    getActiveChallenge() {
+      if (!this.currentLevel) return null;
+      const list = this.currentLevel.challenges;
+      if (Array.isArray(list) && list.length > 0) {
+        return list[Math.min(this.challengeIndex, list.length - 1)];
+      }
+      return {
+        id: String(this.currentLevel.id),
+        title: this.currentLevel.title,
+        instruction: "Match the bearing and calculate the target value.",
+        startValue: 0,
+        expression: this.currentLevel.expression || String(this.currentLevel.targetAbacus),
+        answer: this.currentLevel.targetAbacus,
+        targetBearing: this.currentLevel.targetBearing,
+        targetCardinal: this.currentLevel.targetCardinal
+      };
+    }
+
     loadLevel(level, savedSnapshot) {
       if (!level) return;
       this.currentLevel = level;
       this.victoryTriggered = false;
+      this._transitioningChallenge = false;
 
       if (savedSnapshot && typeof savedSnapshot === "object") {
+        const maxIdx = Array.isArray(level.challenges) ? Math.max(0, level.challenges.length - 1) : 0;
+        this.challengeIndex = Math.max(0, Math.min(maxIdx, Number(savedSnapshot.challengeIndex) || 0));
         this.compass.targetAngle = Number(savedSnapshot.bearing) || 0;
         this.compass.currentAngle = this.compass.targetAngle;
         this.abacus.setValue(savedSnapshot.abacusValue || 0);
         this.levelElapsed = Math.max(0, Number(savedSnapshot.elapsedSec) || 0);
       } else {
+        this.challengeIndex = 0;
+        const ch = this.getActiveChallenge();
         this.compass.reset();
         this.compass.currentAngle = 0;
         this.abacus.reset();
+        this.abacus.setValue(ch ? ch.startValue || 0 : 0);
         this.levelElapsed = 0;
       }
 
       this._syncHud(true);
     }
 
+    advanceToNextChallenge() {
+      if (!this.currentLevel || !Array.isArray(this.currentLevel.challenges)) return false;
+      if (this.challengeIndex + 1 >= this.currentLevel.challenges.length) return false;
+      this.challengeIndex += 1;
+      const ch = this.getActiveChallenge();
+      this.abacus.setValue(ch ? ch.startValue || 0 : 0);
+      this._transitioningChallenge = false;
+      this._syncHud(true);
+      this._emitSnapshot();
+      return true;
+    }
+
     getLevelSnapshot() {
       return {
         levelId: this.currentLevel.id,
+        challengeIndex: this.challengeIndex,
         bearing: Math.round(((this.compass.targetAngle % 360) + 360) % 360),
         abacusValue: this.abacus.getValue(),
         elapsedSec: Math.round(this.levelElapsed * 10) / 10
@@ -121,32 +160,58 @@
     }
 
     checkVictory() {
-      if (this.state !== STATES.PLAYING || this.victoryTriggered || !this.currentLevel) return false;
+      if (
+        this.state !== STATES.PLAYING ||
+        this.victoryTriggered ||
+        this._transitioningChallenge ||
+        !this.currentLevel
+      ) {
+        return false;
+      }
+
       const bearingMatch = this.isBearingMatched();
       const abacusMatch = this.isAbacusMatched();
-      if (bearingMatch && abacusMatch) {
-        this.victoryTriggered = true;
+      if (!bearingMatch || !abacusMatch) return false;
+
+      const list = this.currentLevel.challenges || [];
+      if (list.length > 0 && this.challengeIndex + 1 < list.length) {
+        // Challenge 1 complete — notify UI and advance smoothly to Challenge 2
+        this._transitioningChallenge = true;
         this.audio.playResetChime();
-        const elapsedSec = Math.max(1, Math.round(this.levelElapsed));
-        const par = this.currentLevel.parSeconds || 45;
-        const stars = elapsedSec <= par ? 3 : elapsedSec <= par * 1.6 ? 2 : 1;
-        if (typeof this.ui.onVictory === "function") {
-          this.ui.onVictory({
+        const completedCh = this.getActiveChallenge();
+        if (typeof this.ui.onChallengeComplete === "function") {
+          this.ui.onChallengeComplete({
             level: this.currentLevel,
-            elapsedSec: elapsedSec,
-            stars: stars,
-            bearingText: this.compass.getBearingText(),
-            abacusText: this.abacus.getFormattedValue()
+            challengeIndex: this.challengeIndex,
+            challenge: completedCh,
+            totalChallenges: list.length
           });
         }
         return true;
       }
-      return false;
+
+      // Final challenge of the voyage complete -> Victory!
+      this.victoryTriggered = true;
+      this.audio.playResetChime();
+      const elapsedSec = Math.max(1, Math.round(this.levelElapsed));
+      const par = this.currentLevel.parSeconds || 45;
+      const stars = elapsedSec <= par ? 3 : elapsedSec <= par * 1.6 ? 2 : 1;
+      if (typeof this.ui.onVictory === "function") {
+        this.ui.onVictory({
+          level: this.currentLevel,
+          elapsedSec: elapsedSec,
+          stars: stars,
+          bearingText: this.compass.getBearingText(),
+          abacusText: this.abacus.getFormattedValue()
+        });
+      }
+      return true;
     }
 
     isBearingMatched() {
-      if (!this.currentLevel) return false;
-      const diff = shortestAngleDiff(this.compass.targetAngle, this.currentLevel.targetBearing);
+      const ch = this.getActiveChallenge();
+      if (!ch || !this.currentLevel) return false;
+      const diff = shortestAngleDiff(this.compass.targetAngle, ch.targetBearing);
       return diff <= (this.currentLevel.toleranceDeg || 5);
     }
 
@@ -157,12 +222,13 @@
     }
 
     getExpectedAnswer() {
-      if (!this.currentLevel) return 0;
-      if (this.currentLevel.expression && CompassAbacus.MathEngine) {
-        const evaluated = CompassAbacus.MathEngine.evaluateExpression(this.currentLevel.expression);
+      const ch = this.getActiveChallenge();
+      if (ch && ch.expression && CompassAbacus.MathEngine) {
+        const evaluated = CompassAbacus.MathEngine.evaluateExpression(ch.expression);
         if (evaluated.valid) return evaluated.value;
       }
-      return this.currentLevel.targetAbacus;
+      if (ch && typeof ch.answer === "number") return ch.answer;
+      return this.currentLevel ? this.currentLevel.targetAbacus : 0;
     }
 
     getValidationState() {
@@ -170,8 +236,10 @@
     }
 
     resetInstruments() {
+      const ch = this.getActiveChallenge();
       this.compass.reset();
       this.abacus.reset();
+      this.abacus.setValue(ch ? ch.startValue || 0 : 0);
       this.audio.playResetChime();
       this._syncHud(true);
       this._emitSnapshot();
@@ -429,7 +497,9 @@
             bearingMatch: bearingMatch,
             abacusMatch: abacusMatch,
             timerSec: timerSec,
-            level: this.currentLevel
+            level: this.currentLevel,
+            challenge: this.getActiveChallenge(),
+            challengeIndex: this.challengeIndex
           });
         }
         if (changedInstruments && this.state === STATES.PLAYING) {
@@ -450,7 +520,8 @@
         abacus: this.abacus,
         state: this.state,
         settings: this.settings,
-        currentLevel: this.currentLevel
+        currentLevel: this.currentLevel,
+        activeChallenge: this.getActiveChallenge()
       });
 
       this.rafId = root.requestAnimationFrame(this._loop);

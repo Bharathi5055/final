@@ -74,7 +74,7 @@
 
       // 3. Primary interactive instruments
       this._drawCompass(ctx, state.compass, state.elapsed);
-      this._drawAbacus(ctx, state.abacus, state.currentLevel);
+      this._drawAbacus(ctx, state.abacus, state.activeChallenge || state.currentLevel);
       this._drawStageCaptions(ctx, state.compass, state.abacus);
 
       ctx.restore();
@@ -762,10 +762,17 @@
       ctx.restore();
     }
 
-    _drawAbacus(ctx, abacus, currentLevel) {
+    _drawAbacus(ctx, abacus, activeChallenge) {
       const { left, top, width, height, beamY, rods, beadRx, beadRy, hoverBead, hoverStep } = abacus;
       const r = 22;
-      const targetStr = currentLevel ? String(currentLevel.targetAbacus).padStart(abacus.rodCount, "0") : null;
+      const targetVal = activeChallenge
+        ? typeof activeChallenge.answer === "number"
+          ? activeChallenge.answer
+          : activeChallenge.targetAbacus
+        : null;
+      const targetStr = targetVal !== null && targetVal !== undefined
+        ? String(targetVal).padStart(abacus.rodCount, "0")
+        : null;
 
       ctx.save();
 
