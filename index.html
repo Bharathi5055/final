@@ -28,13 +28,22 @@
           <span class="hud-label">Abacus</span>
           <span id="hud-abacus" class="hud-value">00000</span>
         </div>
+        <div class="hud-chip hud-score-chip" id="chip-score">
+          <span class="hud-label">Score</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
       </div>
 
       <div class="hud-group hud-center">
         <div class="objective-banner">
           <div class="obj-level-row">
-            <span id="hud-level-name" class="obj-level-name">Voyage 1 · Challenge 1/2</span>
-            <span id="hud-timer" class="obj-timer">00:00</span>
+            <span id="hud-level-name" class="obj-level-name">Level 1: Basic Abacus Introduction</span>
+            <span id="hud-progress" class="obj-progress" aria-label="Challenge progress">
+              <span class="ch-dot active"></span>
+              <span class="ch-dot"></span>
+              <span id="hud-progress-text">1/2</span>
+            </span>
+            <span id="hud-timer" class="obj-timer" title="Ledger Countdown Timer">01:20</span>
           </div>
           <div id="hud-instruction" class="obj-instruction">Start at 8 on the abacus. Add 7 coils of rope to ready the ship.</div>
           <div class="obj-targets">
@@ -258,18 +267,22 @@
 
         <div id="victory-stars" class="victory-stars" aria-label="Stars earned">★★★</div>
 
-        <div class="victory-stats">
+        <div class="victory-stats victory-stats-4">
           <div class="vstat-card">
-            <span class="vstat-label">Bearing</span>
-            <span id="victory-bearing" class="vstat-value">000° N</span>
+            <span class="vstat-label">Score</span>
+            <span id="victory-score" class="vstat-value">0</span>
           </div>
           <div class="vstat-card">
-            <span class="vstat-label">Abacus</span>
-            <span id="victory-abacus" class="vstat-value">00015</span>
+            <span class="vstat-label">Bonus</span>
+            <span id="victory-bonus" class="vstat-value">+0</span>
           </div>
           <div class="vstat-card">
-            <span class="vstat-label">Time</span>
-            <span id="victory-time" class="vstat-value">00:18</span>
+            <span class="vstat-label">Penalty</span>
+            <span id="victory-penalty" class="vstat-value">-0</span>
+          </div>
+          <div class="vstat-card">
+            <span class="vstat-label">Time Left</span>
+            <span id="victory-time" class="vstat-value">00:45</span>
           </div>
         </div>
 
@@ -278,6 +291,36 @@
           <button id="btn-victory-replay" class="btn btn-secondary btn-lg" type="button">Replay</button>
           <button id="btn-victory-levels" class="btn btn-secondary btn-lg" type="button">All Voyages</button>
           <button id="btn-victory-home" class="btn btn-ghost btn-lg" type="button">⌂ Home</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5b. Timer Expired Overlay -->
+    <section id="screen-timeout" class="overlay-screen" aria-labelledby="timeout-title">
+      <div class="modal-panel modal-victory">
+        <div class="eyebrow">Ledger Time Expired</div>
+        <h2 id="timeout-title" class="modal-title timeout-title">Out of Time!</h2>
+        <p id="timeout-level-info" class="modal-text">The voyage ledger closed before the calculations were complete.</p>
+
+        <div class="victory-stats">
+          <div class="vstat-card">
+            <span class="vstat-label">Score</span>
+            <span id="timeout-score" class="vstat-value">0</span>
+          </div>
+          <div class="vstat-card">
+            <span class="vstat-label">Progress</span>
+            <span id="timeout-progress" class="vstat-value">0 / 2</span>
+          </div>
+          <div class="vstat-card">
+            <span class="vstat-label">Mistakes</span>
+            <span id="timeout-mistakes" class="vstat-value">0</span>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-timeout-retry" class="btn btn-primary btn-lg" type="button">Retry Voyage ↺</button>
+          <button id="btn-timeout-levels" class="btn btn-secondary btn-lg" type="button">All Voyages</button>
+          <button id="btn-timeout-home" class="btn btn-ghost btn-lg" type="button">⌂ Home</button>
         </div>
       </div>
     </section>

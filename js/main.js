@@ -66,7 +66,9 @@
     const chipAbacus = byId("chip-abacus");
     const hudBearing = byId("hud-bearing");
     const hudAbacus = byId("hud-abacus");
+    const hudScore = byId("hud-score");
     const hudLevelName = byId("hud-level-name");
+    const hudProgress = byId("hud-progress");
     const hudInstruction = byId("hud-instruction");
     const hudTimer = byId("hud-timer");
     const objTargetBearing = byId("obj-target-bearing");
@@ -82,7 +84,8 @@
       [STATES.LEVEL_SELECT]: byId("screen-levels"),
       [STATES.INSTRUCTIONS]: byId("screen-how"),
       [STATES.PAUSED]: byId("screen-pause"),
-      [STATES.VICTORY]: byId("screen-victory")
+      [STATES.VICTORY]: byId("screen-victory"),
+      [STATES.TIMEOUT]: byId("screen-timeout")
     };
     const screenSettings = byId("screen-settings");
 
@@ -122,13 +125,23 @@
     // Victory controls
     const victoryLevelName = byId("victory-level-name");
     const victoryStars = byId("victory-stars");
-    const victoryBearing = byId("victory-bearing");
-    const victoryAbacus = byId("victory-abacus");
+    const victoryScore = byId("victory-score");
+    const victoryBonus = byId("victory-bonus");
+    const victoryPenalty = byId("victory-penalty");
     const victoryTime = byId("victory-time");
     const btnVictoryNext = byId("btn-victory-next");
     const btnVictoryReplay = byId("btn-victory-replay");
     const btnVictoryLevels = byId("btn-victory-levels");
     const btnVictoryHome = byId("btn-victory-home");
+
+    // Timeout controls
+    const timeoutLevelInfo = byId("timeout-level-info");
+    const timeoutScore = byId("timeout-score");
+    const timeoutProgress = byId("timeout-progress");
+    const timeoutMistakes = byId("timeout-mistakes");
+    const btnTimeoutRetry = byId("btn-timeout-retry");
+    const btnTimeoutLevels = byId("btn-timeout-levels");
+    const btnTimeoutHome = byId("btn-timeout-home");
 
     // HUD buttons
     const btnHudBack = byId("btn-hud-back");
@@ -189,13 +202,18 @@
     function captureCurrentLevelProgress() {
       if (!engine || !engine.currentLevel) return;
       if (engine.state === STATES.PLAYING || engine.state === STATES.PAUSED) {
-        if (!engine.victoryTriggered) {
+        if (!engine.victoryTriggered && !engine.timeoutTriggered) {
           const snap = engine.getLevelSnapshot();
           progress.inProgress[snap.levelId] = {
             challengeIndex: snap.challengeIndex,
             bearing: snap.bearing,
             abacusValue: snap.abacusValue,
-            elapsedSec: snap.elapsedSec
+            elapsedSec: snap.elapsedSec,
+            timeRemaining: snap.timeRemaining,
+            score: snap.score,
+            bonusPoints: snap.bonusPoints,
+            penaltyPoints: snap.penaltyPoints,
+            mistakeCount: snap.mistakeCount
           };
           progress.lastLevelId = snap.levelId;
           saveProgress();
@@ -388,12 +406,21 @@
     function syncObjectiveBanner(level, ch, chIdx, bearingMatch, abacusMatch) {
       if (!level || !ch) return;
       const totalCh = Array.isArray(level.challenges) ? level.challenges.length : 1;
-      hudLevelName.textContent = `Level ${level.id}: ${level.title} (${chIdx + 1}/${totalCh})`;
+      hudLevelName.textContent = `Level ${level.id}: ${level.title}`;
       hudInstruction.textContent = ch.instruction || "";
       objTargetBearing.textContent = `Course: ${formatBearing(ch.targetBearing, ch.targetCardinal)}${bearingMatch ? " ✓" : ""}`;
       objTargetAbacus.textContent = abacusMatch
         ? `${ch.expression} = ${ch.answer} ✓`
         : `Solve: ${ch.expression}`;
+
+      if (hudProgress) {
+        let dotsHtml = "";
+        for (let i = 0; i < totalCh; i++) {
+          const cls = i < chIdx ? "ch-dot done" : i === chIdx ? "ch-dot active" : "ch-dot";
+          dotsHtml += `<span class="${cls}"></span>`;
+        }
+        hudProgress.innerHTML = `${dotsHtml}<span id="hud-progress-text">${chIdx + 1}/${totalCh}</span>`;
+      }
 
       if (objLiveFeedback) {
         const val = engine.getValidationState();
@@ -541,15 +568,31 @@
 
       victoryLevelName.textContent = `Voyage ${level.id} · ${level.title}`;
       victoryStars.textContent = "★".repeat(info.stars) + "☆".repeat(3 - info.stars);
-      victoryBearing.textContent = info.bearingText;
-      victoryAbacus.textContent = info.abacusText;
-      victoryTime.textContent = formatTime(info.elapsedSec);
+      if (victoryScore) victoryScore.textContent = String(info.score || 0);
+      if (victoryBonus) victoryBonus.textContent = `+${info.bonusPoints || 0}`;
+      if (victoryPenalty) victoryPenalty.textContent = `-${info.penaltyPoints || 0}`;
+      victoryTime.textContent = formatTime(info.remainingSec);
 
       const hasNext = level.id < LEVELS.length;
       btnVictoryNext.textContent = hasNext ? `Next Voyage →` : `All Voyages Complete`;
 
       engine.setState(STATES.VICTORY);
       applyScreenState(STATES.VICTORY);
+    }
+
+    function handleTimeout(info) {
+      const level = info.level;
+      lastCompletedLevelId = level.id;
+      delete progress.inProgress[level.id];
+      saveProgress();
+
+      timeoutLevelInfo.textContent = `Level ${level.id}: ${level.title} — the ledger closed before you finished.`;
+      timeoutScore.textContent = String(info.score || 0);
+      timeoutProgress.textContent = `${info.challengeIndex} / ${info.totalChallenges}`;
+      timeoutMistakes.textContent = String(info.mistakeCount || 0);
+
+      engine.setState(STATES.TIMEOUT);
+      applyScreenState(STATES.TIMEOUT);
     }
 
     const engine = new CompassAbacus.GameEngine(canvas, audio, {
@@ -569,7 +612,12 @@
           challengeIndex: snap.challengeIndex,
           bearing: snap.bearing,
           abacusValue: snap.abacusValue,
-          elapsedSec: snap.elapsedSec
+          elapsedSec: snap.elapsedSec,
+          timeRemaining: snap.timeRemaining,
+          score: snap.score,
+          bonusPoints: snap.bonusPoints,
+          penaltyPoints: snap.penaltyPoints,
+          mistakeCount: snap.mistakeCount
         };
         progress.lastLevelId = snap.levelId;
         saveProgress();
@@ -577,7 +625,8 @@
       onChallengeComplete: function (info) {
         const ch = info.challenge;
         const eqText = ch ? `${ch.expression} = ${ch.answer}` : "";
-        showChallengeToast(`✓ Correct! ${eqText} — Starting Challenge ${info.challengeIndex + 2}…`);
+        const pts = info.reward ? ` (+${info.reward.totalEarned} pts!)` : "";
+        showChallengeToast(`✓ Correct! ${eqText}${pts} — Next challenge…`);
         setTimeout(function () {
           if (engine.state === STATES.PLAYING && engine.currentLevel && engine.currentLevel.id === info.level.id) {
             engine.advanceToNextChallenge();
@@ -587,7 +636,9 @@
       onHudUpdate: function (data) {
         hudBearing.textContent = data.bearing;
         hudAbacus.textContent = data.abacusVal;
+        if (hudScore) hudScore.textContent = String(data.score || 0);
         hudTimer.textContent = formatTime(data.timerSec);
+        hudTimer.classList.toggle("low-time", data.timerSec <= 15 && data.timerSec > 0);
 
         chipBearing.classList.toggle("matched", Boolean(data.bearingMatch));
         chipAbacus.classList.toggle("matched", Boolean(data.abacusMatch));
@@ -603,6 +654,7 @@
         );
       },
       onVictory: handleVictory,
+      onTimeout: handleTimeout,
       onToggleMute: toggleSound,
       onToggleFullscreen: toggleFullscreen
     });
@@ -688,6 +740,16 @@
     });
     btnVictoryHome.addEventListener("click", navigateHome);
 
+    // Wire Timeout buttons
+    btnTimeoutRetry.addEventListener("click", function () {
+      audio.unlock();
+      startLevel(lastCompletedLevelId, false);
+    });
+    btnTimeoutLevels.addEventListener("click", function () {
+      navigateTo(STATES.LEVEL_SELECT, { clearHistory: true });
+    });
+    btnTimeoutHome.addEventListener("click", navigateHome);
+
     // Wire Gameplay HUD buttons
     btnHudBack.addEventListener("click", function () {
       navigateTo(STATES.LEVEL_SELECT, { clearHistory: false });
@@ -715,12 +777,12 @@
           const pRes = engine.registerMistake();
           audio.playPressureWarning();
           if (pRes.overheated) {
-            showChallengeToast("⚠ Pressure Overloaded (100%)! Steam vented — challenge reset.");
+            showChallengeToast(`⚠ Pressure 100%! Reset & -${pRes.penalty} pts (Score: ${pRes.score})`);
           } else if (val.isExactMatch && !bearingOk) {
             const ch = engine.getActiveChallenge();
-            showChallengeToast(`Pressure +${engine.currentLevel && engine.currentLevel.usePressureGauge ? 22 : 12}% (${pRes.pressure}%) · Rotate compass to ${formatBearing(ch.targetBearing, ch.targetCardinal)}.`);
+            showChallengeToast(`-${pRes.penalty} pts · Pressure ${pRes.pressure}% · Align compass to ${formatBearing(ch.targetBearing, ch.targetCardinal)}.`);
           } else {
-            showChallengeToast(`Pressure rising (${pRes.pressure}%)! Current: ${val.actualValue} · Hint: ${val.hint}`);
+            showChallengeToast(`-${pRes.penalty} pts · Pressure ${pRes.pressure}% · Hint: ${val.hint}`);
           }
         }
       });

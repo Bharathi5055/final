@@ -25,7 +25,8 @@
       LEVEL_SELECT: "LEVEL_SELECT",
       PLAYING: "PLAYING",
       PAUSED: "PAUSED",
-      VICTORY: "VICTORY"
+      VICTORY: "VICTORY",
+      TIMEOUT: "TIMEOUT"
     }),
 
     // 10 nautical adventure voyages with 2 unique mathematical challenges each (20 total)

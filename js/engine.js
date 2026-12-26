@@ -26,7 +26,15 @@
       this.currentLevel = LEVELS[0];
       this.challengeIndex = 0;
       this.levelElapsed = 0;
+      this.timeLimitSec = 80;
+      this.timeRemaining = 80;
+      this.score = 0;
+      this.bonusPoints = 0;
+      this.penaltyPoints = 0;
+      this.mistakeCount = 0;
+      this.challengeMistakes = 0;
       this.victoryTriggered = false;
+      this.timeoutTriggered = false;
       this._transitioningChallenge = false;
       this.pressure = 0; // 0..100 (animated gauge value)
       this.targetPressure = 0;
@@ -47,6 +55,7 @@
       this._lastBearingMatch = false;
       this._lastAbacusMatch = false;
       this._lastTimerSec = -1;
+      this._lastScore = -1;
 
       this._onResize = this._handleResize.bind(this);
       this._onKeyDown = this._handleKeyDown.bind(this);
@@ -119,7 +128,9 @@
       if (!level) return;
       this.currentLevel = level;
       this.victoryTriggered = false;
+      this.timeoutTriggered = false;
       this._transitioningChallenge = false;
+      this.timeLimitSec = Math.max(60, Math.round((level.parSeconds || 45) * 1.8));
 
       if (savedSnapshot && typeof savedSnapshot === "object") {
         const maxIdx = Array.isArray(level.challenges) ? Math.max(0, level.challenges.length - 1) : 0;
@@ -128,6 +139,14 @@
         this.compass.currentAngle = this.compass.targetAngle;
         this.abacus.setValue(savedSnapshot.abacusValue || 0);
         this.levelElapsed = Math.max(0, Number(savedSnapshot.elapsedSec) || 0);
+        this.timeRemaining = typeof savedSnapshot.timeRemaining === "number"
+          ? Math.max(5, Math.min(this.timeLimitSec, savedSnapshot.timeRemaining))
+          : Math.max(5, this.timeLimitSec - this.levelElapsed);
+        this.score = Math.max(0, Number(savedSnapshot.score) || 0);
+        this.bonusPoints = Math.max(0, Number(savedSnapshot.bonusPoints) || 0);
+        this.penaltyPoints = Math.max(0, Number(savedSnapshot.penaltyPoints) || 0);
+        this.mistakeCount = Math.max(0, Number(savedSnapshot.mistakeCount) || 0);
+        this.challengeMistakes = 0;
       } else {
         this.challengeIndex = 0;
         const ch = this.getActiveChallenge();
@@ -136,6 +155,12 @@
         this.abacus.reset();
         this.abacus.setValue(ch ? ch.startValue || 0 : 0);
         this.levelElapsed = 0;
+        this.timeRemaining = this.timeLimitSec;
+        this.score = 0;
+        this.bonusPoints = 0;
+        this.penaltyPoints = 0;
+        this.mistakeCount = 0;
+        this.challengeMistakes = 0;
       }
 
       this.targetPressure = level.usePressureGauge ? 15 : 0;
@@ -148,6 +173,12 @@
 
     registerMistake() {
       const amount = this.currentLevel && this.currentLevel.usePressureGauge ? 22 : 12;
+      const penalty = this.currentLevel && this.currentLevel.usePressureGauge ? 50 : 40;
+      this.mistakeCount += 1;
+      this.challengeMistakes += 1;
+      this.penaltyPoints += penalty;
+      this.score = Math.max(0, this.score - penalty);
+
       this.targetPressure = Math.min(100, this.targetPressure + amount);
       this.pressureShake = 1;
       this.pressureFlash = 1;
@@ -160,10 +191,15 @@
           this.abacus.setValue(ch.startValue || 0);
         }
         this.targetPressure = 25;
-        this._syncHud(true);
-        this._emitSnapshot();
       }
-      return { pressure: Math.round(this.targetPressure), overheated: overheated };
+      this._syncHud(true);
+      this._emitSnapshot();
+      return {
+        pressure: Math.round(this.targetPressure),
+        overheated: overheated,
+        penalty: penalty,
+        score: this.score
+      };
     }
 
     releasePressure() {
@@ -171,10 +207,27 @@
       this.pressureFlash = 0.35;
     }
 
+    awardChallengeScore() {
+      const basePoints = 250;
+      const speedBonus = Math.round(Math.max(0, this.timeRemaining) * 2);
+      const accuracyBonus = this.challengeMistakes === 0 ? 100 : 0;
+      const earnedBonus = speedBonus + accuracyBonus;
+      this.bonusPoints += earnedBonus;
+      this.score += basePoints + earnedBonus;
+      this.challengeMistakes = 0;
+      return {
+        basePoints: basePoints,
+        speedBonus: speedBonus,
+        accuracyBonus: accuracyBonus,
+        totalEarned: basePoints + earnedBonus
+      };
+    }
+
     advanceToNextChallenge() {
       if (!this.currentLevel || !Array.isArray(this.currentLevel.challenges)) return false;
       if (this.challengeIndex + 1 >= this.currentLevel.challenges.length) return false;
       this.challengeIndex += 1;
+      this.challengeMistakes = 0;
       const ch = this.getActiveChallenge();
       this.abacus.setValue(ch ? ch.startValue || 0 : 0);
       this._transitioningChallenge = false;
@@ -189,7 +242,12 @@
         challengeIndex: this.challengeIndex,
         bearing: Math.round(((this.compass.targetAngle % 360) + 360) % 360),
         abacusValue: this.abacus.getValue(),
-        elapsedSec: Math.round(this.levelElapsed * 10) / 10
+        elapsedSec: Math.round(this.levelElapsed * 10) / 10,
+        timeRemaining: Math.round(this.timeRemaining * 10) / 10,
+        score: this.score,
+        bonusPoints: this.bonusPoints,
+        penaltyPoints: this.penaltyPoints,
+        mistakeCount: this.mistakeCount
       };
     }
 
@@ -197,6 +255,7 @@
       if (
         this.state !== STATES.PLAYING ||
         this.victoryTriggered ||
+        this.timeoutTriggered ||
         this._transitioningChallenge ||
         !this.currentLevel
       ) {
@@ -207,18 +266,22 @@
       const abacusMatch = this.isAbacusMatched();
       if (!bearingMatch || !abacusMatch) return false;
 
+      const reward = this.awardChallengeScore();
       const list = this.currentLevel.challenges || [];
       if (list.length > 0 && this.challengeIndex + 1 < list.length) {
         // Challenge 1 complete — notify UI and advance smoothly to Challenge 2
         this._transitioningChallenge = true;
         this.audio.playResetChime();
         const completedCh = this.getActiveChallenge();
+        this._syncHud(true);
         if (typeof this.ui.onChallengeComplete === "function") {
           this.ui.onChallengeComplete({
             level: this.currentLevel,
             challengeIndex: this.challengeIndex,
             challenge: completedCh,
-            totalChallenges: list.length
+            totalChallenges: list.length,
+            reward: reward,
+            score: this.score
           });
         }
         return true;
@@ -228,12 +291,23 @@
       this.victoryTriggered = true;
       this.audio.playResetChime();
       const elapsedSec = Math.max(1, Math.round(this.levelElapsed));
+      const remainingSec = Math.max(0, Math.round(this.timeRemaining));
       const par = this.currentLevel.parSeconds || 45;
-      const stars = elapsedSec <= par ? 3 : elapsedSec <= par * 1.6 ? 2 : 1;
+      const stars = elapsedSec <= par && this.mistakeCount === 0
+        ? 3
+        : elapsedSec <= par * 1.45
+          ? 2
+          : 1;
+      this._syncHud(true);
       if (typeof this.ui.onVictory === "function") {
         this.ui.onVictory({
           level: this.currentLevel,
           elapsedSec: elapsedSec,
+          remainingSec: remainingSec,
+          score: this.score,
+          bonusPoints: this.bonusPoints,
+          penaltyPoints: this.penaltyPoints,
+          mistakeCount: this.mistakeCount,
           stars: stars,
           bearingText: this.compass.getBearingText(),
           abacusText: this.abacus.getFormattedValue()
@@ -473,8 +547,30 @@
       if (this.state === STATES.MENU || this.state === STATES.INSTRUCTIONS || this.state === STATES.LEVEL_SELECT) {
         // Gentle idle drift on non-gameplay screens
         this.compass.rotateBy(dt * 8);
-      } else if (this.state === STATES.PLAYING && !this.modalOpen) {
+      } else if (
+        this.state === STATES.PLAYING &&
+        !this.modalOpen &&
+        !this.victoryTriggered &&
+        !this.timeoutTriggered &&
+        !this._transitioningChallenge
+      ) {
         this.levelElapsed += dt;
+        this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+        if (this.timeRemaining <= 0) {
+          this.timeoutTriggered = true;
+          this.audio.playPressureWarning();
+          this._syncHud(true);
+          if (typeof this.ui.onTimeout === "function") {
+            this.ui.onTimeout({
+              level: this.currentLevel,
+              challengeIndex: this.challengeIndex,
+              totalChallenges: (this.currentLevel.challenges || []).length || 1,
+              score: this.score,
+              mistakeCount: this.mistakeCount
+            });
+          }
+        }
+
         let dir = 0;
         if (this.keys.has("arrowleft") || this.keys.has("a")) dir -= 1;
         if (this.keys.has("arrowright") || this.keys.has("d")) dir += 1;
@@ -514,7 +610,8 @@
       const abacusVal = this.abacus.getFormattedValue();
       const bearingMatch = this.isBearingMatched();
       const abacusMatch = this.isAbacusMatched();
-      const timerSec = Math.floor(this.levelElapsed);
+      const timerSec = Math.ceil(this.timeRemaining);
+      const scoreVal = this.score;
 
       if (
         force ||
@@ -522,7 +619,8 @@
         abacusVal !== this._lastAbacusText ||
         bearingMatch !== this._lastBearingMatch ||
         abacusMatch !== this._lastAbacusMatch ||
-        timerSec !== this._lastTimerSec
+        timerSec !== this._lastTimerSec ||
+        scoreVal !== this._lastScore
       ) {
         const changedInstruments = bearing !== this._lastBearingText || abacusVal !== this._lastAbacusText;
         this._lastBearingText = bearing;
@@ -530,6 +628,7 @@
         this._lastBearingMatch = bearingMatch;
         this._lastAbacusMatch = abacusMatch;
         this._lastTimerSec = timerSec;
+        this._lastScore = scoreVal;
         if (typeof this.ui.onHudUpdate === "function") {
           this.ui.onHudUpdate({
             bearing: bearing,
@@ -537,6 +636,10 @@
             bearingMatch: bearingMatch,
             abacusMatch: abacusMatch,
             timerSec: timerSec,
+            score: scoreVal,
+            bonusPoints: this.bonusPoints,
+            penaltyPoints: this.penaltyPoints,
+            mistakeCount: this.mistakeCount,
             level: this.currentLevel,
             challenge: this.getActiveChallenge(),
             challengeIndex: this.challengeIndex
