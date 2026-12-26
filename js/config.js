@@ -142,25 +142,25 @@
       }
     ]),
 
-    // Compass tuning
+    // Compass positioned neatly to the left of the main abacus stage
     COMPASS: Object.freeze({
-      CENTER_X: 600,
-      CENTER_Y: 548,
-      RADIUS: 280,
+      CENTER_X: 300,
+      CENTER_Y: 558,
+      RADIUS: 196,
       KEY_ROTATE_SPEED_DEG: 92,
       SPRING_DAMPING: 10
     }),
 
-    // 5-rod Soroban Abacus tuning
+    // Large centerpiece 5-column Nautical Soroban Abacus occupying the main gameplay area
     ABACUS: Object.freeze({
-      CENTER_X: 1320,
-      CENTER_Y: 548,
-      WIDTH: 680,
-      HEIGHT: 440,
+      CENTER_X: 1185,
+      CENTER_Y: 556,
+      WIDTH: 1180,
+      HEIGHT: 580,
       RODS: 5,
       EARTH_BEADS: 4,
-      BEAD_RADIUS_X: 44,
-      BEAD_RADIUS_Y: 22
+      BEAD_RADIUS_X: 68,
+      BEAD_RADIUS_Y: 31
     }),
 
     // Nautical adventure palette: navy blue, ocean teal, antique gold, and cream

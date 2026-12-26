@@ -248,6 +248,14 @@
         return;
       }
 
+      const stepHit = this.abacus.hitTestStepButton(pt.x, pt.y);
+      if (stepHit) {
+        const isHeaven = this.abacus.stepRod(stepHit.rodIndex, stepHit.delta);
+        this.audio.playBeadClick(isHeaven);
+        this._syncHud(true);
+        return;
+      }
+
       if (this.compass.hitTest(pt.x, pt.y)) {
         this.compass.isDragging = true;
         this.compass.dragOffsetDeg = this.compass.pointerAngleDeg(pt.x, pt.y) - this.compass.targetAngle;
@@ -261,6 +269,7 @@
       if (this.state !== STATES.PLAYING) {
         this.compass.isHovered = false;
         this.abacus.hoverBead = null;
+        this.abacus.hoverStep = null;
         this.canvas.style.cursor = "default";
         return;
       }
@@ -272,10 +281,12 @@
       }
 
       const beadHit = this.abacus.hitTestBead(pt.x, pt.y);
+      const stepHit = !beadHit ? this.abacus.hitTestStepButton(pt.x, pt.y) : null;
       this.abacus.hoverBead = beadHit;
-      this.compass.isHovered = !beadHit && this.compass.hitTest(pt.x, pt.y);
+      this.abacus.hoverStep = stepHit;
+      this.compass.isHovered = !beadHit && !stepHit && this.compass.hitTest(pt.x, pt.y);
 
-      if (beadHit) {
+      if (beadHit || stepHit) {
         this.canvas.style.cursor = "pointer";
       } else if (this.compass.isHovered) {
         this.canvas.style.cursor = "grab";
@@ -375,7 +386,8 @@
         compass: this.compass,
         abacus: this.abacus,
         state: this.state,
-        settings: this.settings
+        settings: this.settings,
+        currentLevel: this.currentLevel
       });
 
       this.rafId = root.requestAnimationFrame(this._loop);

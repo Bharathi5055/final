@@ -89,17 +89,20 @@
 
       this.left = this.x - this.width / 2;
       this.top = this.y - this.height / 2;
-      this.beamY = this.top + 132;
-      this.innerPadX = 88;
+      this.beamY = this.top + 178;
+      this.innerPadX = 148;
       this.rodSpacing = (this.width - this.innerPadX * 2) / (this.rodCount - 1);
 
+      this.placeLabels = ["10,000", "1,000", "100", "10", "1"];
       this.hoverBead = null; // { rodIndex, isHeaven, earthIndex }
+      this.hoverStep = null; // { rodIndex, delta }
 
       this.rods = [];
       for (let i = 0; i < this.rodCount; i++) {
         this.rods.push({
           index: i,
           x: this.left + this.innerPadX + i * this.rodSpacing,
+          label: this.placeLabels[i] || "",
           heavenActive: false,
           earthActiveCount: 0, // 0..4 beads pushed up against beam
           heavenPos: 0, // animated 0..1
@@ -155,15 +158,15 @@
     }
 
     getHeavenBeadY(rod, activeProgress) {
-      const restY = this.top + 56;
-      const activeY = this.beamY - 38;
+      const restY = this.top + 66;
+      const activeY = this.beamY - 52;
       return restY + (activeY - restY) * activeProgress;
     }
 
     getEarthBeadY(earthIndex, activeProgress) {
-      const step = this.beadRy * 2 + 6;
-      const activeY = this.beamY + 40 + earthIndex * step;
-      const restY = this.top + this.height - 46 - (this.earthCount - 1 - earthIndex) * step;
+      const step = this.beadRy * 2 + 8;
+      const activeY = this.beamY + 56 + earthIndex * step;
+      const restY = this.top + this.height - 54 - (this.earthCount - 1 - earthIndex) * step;
       return restY + (activeY - restY) * activeProgress;
     }
 
@@ -179,6 +182,36 @@
           rod.earthPos[b] += (targetE - rod.earthPos[b]) * speed;
         }
       }
+    }
+
+    getMedallionY() {
+      return this.top + this.height + 46;
+    }
+
+    hitTestStepButton(px, py) {
+      const my = this.getMedallionY();
+      const offsetX = 52;
+      const r = 18;
+      for (let i = 0; i < this.rods.length; i++) {
+        const rod = this.rods[i];
+        const dxMinus = px - (rod.x - offsetX);
+        const dy = py - my;
+        if (dxMinus * dxMinus + dy * dy <= r * r) {
+          return { rodIndex: i, delta: -1 };
+        }
+        const dxPlus = px - (rod.x + offsetX);
+        if (dxPlus * dxPlus + dy * dy <= r * r) {
+          return { rodIndex: i, delta: 1 };
+        }
+      }
+      return null;
+    }
+
+    stepRod(rodIndex, delta) {
+      const rod = this.rods[rodIndex];
+      if (!rod) return false;
+      this.setRodDigit(rodIndex, this.getRodDigit(rod) + delta);
+      return rod.heavenActive;
     }
 
     hitTestBead(px, py) {
