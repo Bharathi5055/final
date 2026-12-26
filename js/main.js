@@ -95,6 +95,8 @@
     // Level Select controls
     const levelsGrid = byId("levels-grid");
     const levelsProgressSummary = byId("levels-progress-summary");
+    const levelsStarsSummary = byId("levels-stars-summary");
+    const levelsProgressFill = byId("levels-progress-fill");
     const btnLevelsBack = byId("btn-levels-back");
     const btnLevelsHome = byId("btn-levels-home");
 
@@ -201,11 +203,32 @@
       }).length;
     }
 
+    function getTotalStars() {
+      return Object.keys(progress.completedLevels).reduce(function (sum, key) {
+        const rec = progress.completedLevels[key];
+        return sum + (rec && rec.stars ? rec.stars : 0);
+      }, 0);
+    }
+
     function updateProgressBadges() {
       const done = getCompletedCount();
       const total = LEVELS.length;
-      homeProgressBadge.textContent = `${done} / ${total} Voyages Completed`;
+      const earnedStars = getTotalStars();
+      const maxStars = total * 3;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+      homeProgressBadge.textContent = `${done} / ${total} Voyages Completed · ${earnedStars} / ${maxStars} ★`;
       levelsProgressSummary.textContent = `${done} / ${total} Complete`;
+      levelsStarsSummary.textContent = `${earnedStars} / ${maxStars} ★`;
+      levelsProgressFill.style.width = `${pct}%`;
+    }
+
+    function difficultyClass(diff) {
+      const key = String(diff || "easy").toLowerCase();
+      if (key === "master") return "diff-master";
+      if (key === "hard") return "diff-hard";
+      if (key === "medium") return "diff-medium";
+      return "diff-easy";
     }
 
     function renderLevelsGrid() {
@@ -217,11 +240,19 @@
         const record = progress.completedLevels[level.id];
         const saved = progress.inProgress[level.id];
         const starsCount = record ? record.stars || 0 : 0;
+        const diff = level.difficulty || "Easy";
 
         const card = document.createElement("button");
         card.type = "button";
         card.className = "level-card";
         card.setAttribute("role", "listitem");
+        card.setAttribute(
+          "aria-label",
+          unlocked
+            ? `Voyage ${level.id}: ${level.title}, ${diff}, ${starsCount} of 3 stars`
+            : `Voyage ${level.id}: ${level.title}, locked. Complete Voyage ${level.id - 1} to unlock.`
+        );
+
         if (!unlocked) {
           card.classList.add("locked");
           card.disabled = true;
@@ -229,11 +260,11 @@
           card.classList.add("completed");
         }
 
-        const starsStr = unlocked
-          ? "★".repeat(starsCount) + "☆".repeat(3 - starsCount)
-          : "🔒";
+        const starsHtml = unlocked
+          ? `<span class="level-stars" aria-hidden="true">${"★".repeat(starsCount)}${"☆".repeat(3 - starsCount)}</span>`
+          : `<span class="level-lock-icon" aria-hidden="true">🔒</span><span class="level-stars level-stars-muted" aria-hidden="true">☆☆☆</span>`;
 
-        let statusText = "Locked";
+        let statusText = `Unlock after V${level.id - 1}`;
         if (record && record.completed) {
           statusText = `Completed · Best ${formatTime(record.bestTimeSec)}`;
         } else if (saved) {
@@ -245,10 +276,11 @@
         card.innerHTML = `
           <div class="level-card-top">
             <span class="level-num">Voyage ${level.id}</span>
-            <span class="level-stars" aria-hidden="true">${starsStr}</span>
+            <span class="level-diff ${difficultyClass(diff)}">${diff}</span>
           </div>
           <h3 class="level-title">${level.title}</h3>
           <div class="level-sub">${level.subtitle}</div>
+          <div class="level-stars-row">${starsHtml}</div>
           <div class="level-targets">
             <span class="level-chip">${formatBearing(level.targetBearing, level.targetCardinal)}</span>
             <span class="level-chip">${formatAbacus(level.targetAbacus)}</span>

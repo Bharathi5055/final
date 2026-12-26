@@ -167,22 +167,29 @@
         </nav>
 
         <div class="menu-meta">
-          <span id="home-progress-badge" class="status-badge">0 / 6 Voyages Completed</span>
+          <span id="home-progress-badge" class="status-badge">0 / 10 Voyages Completed</span>
         </div>
       </div>
     </section>
 
-    <!-- 2. Level Selection Screen -->
+    <!-- 2. Level Selection Screen (10 Progressive Voyages) -->
     <section id="screen-levels" class="overlay-screen" aria-labelledby="levels-title">
-      <div class="modal-panel modal-wide">
+      <div class="modal-panel modal-levels">
         <div class="screen-nav-bar">
           <button id="btn-levels-back" class="pill-control pill-compact" type="button">← Back</button>
-          <div id="levels-progress-summary" class="progress-summary">0 / 6 Complete</div>
+          <div class="levels-summary-group">
+            <div id="levels-progress-summary" class="progress-summary">0 / 10 Complete</div>
+            <div id="levels-stars-summary" class="progress-summary stars-summary">0 / 30 ★</div>
+          </div>
           <button id="btn-levels-home" class="pill-control pill-compact" type="button">⌂ Home</button>
         </div>
 
         <h2 id="levels-title" class="modal-title">Select Voyage</h2>
-        <p class="modal-text">Match the target bearing on the compass and the target number on the abacus to complete each voyage.</p>
+        <p class="modal-text levels-subtitle">Complete each voyage to unlock the next challenge across 10 nautical trials.</p>
+
+        <div class="levels-progress-track" aria-hidden="true">
+          <div id="levels-progress-fill" class="levels-progress-fill" style="width: 0%;"></div>
+        </div>
 
         <div id="levels-grid" class="levels-grid" role="list">
           <!-- Populated dynamically by js/main.js -->

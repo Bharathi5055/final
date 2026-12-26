@@ -28,67 +28,117 @@
       VICTORY: "VICTORY"
     }),
 
-    // Nautical adventure voyages (target bearing & 5-rod abacus value)
+    // 10 nautical adventure voyages with progressive difficulty
     LEVELS: Object.freeze([
       {
         id: 1,
         title: "Harbor Watch",
         subtitle: "Calm Morning Departure",
+        difficulty: "Easy",
         targetBearing: 0,
         targetCardinal: "N",
         targetAbacus: 15,
-        toleranceDeg: 5,
+        toleranceDeg: 6,
         parSeconds: 30
       },
       {
         id: 2,
-        title: "Tradewind Strait",
-        subtitle: "Steady Eastern Current",
+        title: "Lighthouse Point",
+        subtitle: "Coastal Marker Check",
+        difficulty: "Easy",
         targetBearing: 90,
         targetCardinal: "E",
+        targetAbacus: 42,
+        toleranceDeg: 6,
+        parSeconds: 35
+      },
+      {
+        id: 3,
+        title: "Tradewind Strait",
+        subtitle: "Steady Eastern Current",
+        difficulty: "Easy",
+        targetBearing: 180,
+        targetCardinal: "S",
         targetAbacus: 120,
         toleranceDeg: 5,
         parSeconds: 40
       },
       {
-        id: 3,
+        id: 4,
         title: "Coral Passage",
         subtitle: "Shallow Lagoon Soundings",
+        difficulty: "Medium",
         targetBearing: 135,
         targetCardinal: "SE",
         targetAbacus: 345,
         toleranceDeg: 5,
-        parSeconds: 50
-      },
-      {
-        id: 4,
-        title: "Emerald Reef",
-        subtitle: "Twilight Beacon Run",
-        targetBearing: 225,
-        targetCardinal: "SW",
-        targetAbacus: 1250,
-        toleranceDeg: 5,
-        parSeconds: 60
+        parSeconds: 45
       },
       {
         id: 5,
+        title: "Siren’s Cove",
+        subtitle: "Foggy Channel Approach",
+        difficulty: "Medium",
+        targetBearing: 270,
+        targetCardinal: "W",
+        targetAbacus: 680,
+        toleranceDeg: 5,
+        parSeconds: 50
+      },
+      {
+        id: 6,
+        title: "Emerald Reef",
+        subtitle: "Twilight Beacon Run",
+        difficulty: "Medium",
+        targetBearing: 225,
+        targetCardinal: "SW",
+        targetAbacus: 1250,
+        toleranceDeg: 4,
+        parSeconds: 60
+      },
+      {
+        id: 7,
         title: "Tempest Channel",
         subtitle: "Rough Northern Crossing",
+        difficulty: "Hard",
         targetBearing: 315,
         targetCardinal: "NW",
         targetAbacus: 4805,
         toleranceDeg: 4,
-        parSeconds: 75
+        parSeconds: 70
       },
       {
-        id: 6,
+        id: 8,
+        title: "Obsidian Atoll",
+        subtitle: "Midnight Star Sighting",
+        difficulty: "Hard",
+        targetBearing: 60,
+        targetCardinal: "NE",
+        targetAbacus: 7342,
+        toleranceDeg: 4,
+        parSeconds: 80
+      },
+      {
+        id: 9,
+        title: "Maelstrom Gate",
+        subtitle: "Precision Tide Reckoning",
+        difficulty: "Hard",
+        targetBearing: 210,
+        targetCardinal: "SW",
+        targetAbacus: 9518,
+        toleranceDeg: 3,
+        parSeconds: 90
+      },
+      {
+        id: 10,
         title: "Cartographer’s Crown",
         subtitle: "Master Navigator’s Trial",
+        difficulty: "Master",
         targetBearing: 45,
         targetCardinal: "NE",
         targetAbacus: 12345,
-        toleranceDeg: 4,
-        parSeconds: 90
+        toleranceDeg: 3,
+        parSeconds: 105
       }
     ]),
 
