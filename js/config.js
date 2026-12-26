@@ -264,9 +264,10 @@
       },
       {
         id: 8,
-        title: "Obsidian Atoll",
-        subtitle: "Midnight Star Sighting",
+        title: "Declination Storm Challenges",
+        subtitle: "Navigate the Magnetic Squall",
         difficulty: "Hard",
+        useDeclinationStorm: true,
         targetBearing: 60,
         targetCardinal: "NE",
         targetAbacus: 7342,
@@ -275,23 +276,25 @@
         challenges: [
           {
             id: "8-1",
-            title: "Sextant Arc",
-            instruction: "Start at 4867 ticks. Add 2475 ticks from the north star fix.",
+            title: "Eastward Declination Squall",
+            instruction: "Storm pushes the needle +15° E! Set bearing 60° NE and calculate 4867 + 2475 on the abacus.",
             startValue: 4867,
             expression: "4867 + 2475",
             answer: 7342,
             targetBearing: 60,
-            targetCardinal: "NE"
+            targetCardinal: "NE",
+            declinationDeg: 15
           },
           {
             id: "8-2",
-            title: "Logbook Drift",
-            instruction: "Start at 8004 leagues. Subtract 2568 logged since midnight.",
+            title: "Westward Tempest Drift",
+            instruction: "Magnetic storm shifts the needle -20° W! Set bearing 75° E and calculate 8004 - 2568.",
             startValue: 8004,
             expression: "8004 - 2568",
             answer: 5436,
             targetBearing: 75,
-            targetCardinal: "E"
+            targetCardinal: "E",
+            declinationDeg: -20
           }
         ]
       },

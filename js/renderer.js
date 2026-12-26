@@ -66,6 +66,9 @@
         this._drawRhumbLines(ctx);
       }
       this._drawOceanMapFeatures(ctx, state.elapsed);
+      if (state.currentLevel && state.currentLevel.useDeclinationStorm) {
+        this._drawStormEffects(ctx, state.elapsed);
+      }
       this._drawAuxiliaryMapRose(ctx, 182, 224, 72, state.elapsed * 0.02);
       this._drawAuxiliaryMapRose(ctx, 1738, 868, 62, -state.elapsed * 0.015);
       this._drawChartBorderAndCoords(ctx);
@@ -73,10 +76,10 @@
       this._drawChartCartouche(ctx);
 
       // 3. Primary interactive instruments
-      this._drawCompass(ctx, state.compass, state.elapsed);
+      this._drawCompass(ctx, state.compass, state.elapsed, state.activeChallenge, state.currentLevel);
       this._drawPressureGauge(ctx, state);
       this._drawAbacus(ctx, state.abacus, state.activeChallenge || state.currentLevel);
-      this._drawStageCaptions(ctx, state.compass, state.abacus);
+      this._drawStageCaptions(ctx, state.compass, state.abacus, state.activeChallenge, state.currentLevel);
 
       ctx.restore();
     }
@@ -503,7 +506,54 @@
       ctx.restore();
     }
 
-    _drawCompass(ctx, compass, elapsed) {
+    _drawStormEffects(ctx, elapsed) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(52, 52, STAGE_WIDTH - 104, STAGE_HEIGHT - 104);
+      ctx.clip();
+
+      // Subtle dark squall overlay
+      ctx.fillStyle = "rgba(4, 14, 26, 0.24)";
+      ctx.fillRect(52, 52, STAGE_WIDTH - 104, STAGE_HEIGHT - 104);
+
+      // Animated storm cloud bands drifting diagonally across the ocean chart
+      for (let i = 0; i < 4; i++) {
+        const cx = ((elapsed * (44 + i * 12) + i * 520) % (STAGE_WIDTH + 600)) - 300;
+        const cy = 190 + i * 210 + Math.sin(elapsed * 0.5 + i) * 18;
+        const grad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 290);
+        grad.addColorStop(0, "rgba(18, 42, 66, 0.5)");
+        grad.addColorStop(0.55, "rgba(10, 26, 44, 0.28)");
+        grad.addColorStop(1, "rgba(10, 26, 44, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 320, 125, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Slanted animated rain streaks
+      ctx.strokeStyle = "rgba(176, 224, 232, 0.19)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < 46; i++) {
+        const rx = ((i * 97 + elapsed * 380) % STAGE_WIDTH);
+        const ry = ((i * 63 + elapsed * 640) % STAGE_HEIGHT);
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 18, ry + 34);
+      }
+      ctx.stroke();
+
+      // Occasional gentle distant lightning flash
+      const cycle = elapsed % 5.5;
+      if (cycle > 5.2 && cycle < 5.36) {
+        const alpha = 0.14 * Math.sin(((cycle - 5.2) / 0.16) * Math.PI);
+        ctx.fillStyle = `rgba(220, 245, 255, ${alpha})`;
+        ctx.fillRect(52, 52, STAGE_WIDTH - 104, STAGE_HEIGHT - 104);
+      }
+
+      ctx.restore();
+    }
+
+    _drawCompass(ctx, compass, elapsed, activeChallenge, currentLevel) {
       const { x, y, radius, currentAngle, isHovered, isDragging } = compass;
       ctx.save();
       ctx.translate(x, y);
@@ -663,8 +713,13 @@
 
       ctx.restore();
 
-      // Floating magnetic compass needle (always subtly trembles like a live binnacle)
-      const wobble = Math.sin(elapsed * 2.1) * 1.4 + Math.cos(elapsed * 3.7) * 0.6;
+      // Floating magnetic compass needle (shifts by storm declination on Level 8)
+      const isStorm = Boolean(currentLevel && currentLevel.useDeclinationStorm);
+      const declDeg = activeChallenge && typeof activeChallenge.declinationDeg === "number"
+        ? activeChallenge.declinationDeg
+        : 0;
+      const wobbleAmp = isStorm ? 4.2 : 1.4;
+      const wobble = declDeg + Math.sin(elapsed * (isStorm ? 4.4 : 2.1)) * wobbleAmp + Math.cos(elapsed * 3.7) * (isStorm ? 2.1 : 0.6);
       ctx.save();
       ctx.rotate((wobble * Math.PI) / 180);
 
@@ -1204,7 +1259,7 @@
       ctx.restore();
     }
 
-    _drawStageCaptions(ctx, compass, abacus) {
+    _drawStageCaptions(ctx, compass, abacus, activeChallenge, currentLevel) {
       ctx.save();
       ctx.textAlign = "center";
 
@@ -1212,6 +1267,22 @@
       ctx.fillStyle = COLORS.brassLight;
       ctx.fillText("BINNACLE COMPASS", compass.x, compass.y - compass.radius - 62);
       ctx.fillText("MARINER’S SOROBAN ABACUS", abacus.x, abacus.top - 74);
+
+      if (currentLevel && currentLevel.useDeclinationStorm && activeChallenge && activeChallenge.declinationDeg) {
+        const d = activeChallenge.declinationDeg;
+        const sign = d > 0 ? `+${d}° E` : `${d}° W`;
+        this._roundRect(ctx, compass.x - 78, compass.y - compass.radius - 104, 156, 28, 14);
+        ctx.fillStyle = "rgba(201, 76, 62, 0.88)";
+        ctx.fill();
+        ctx.strokeStyle = COLORS.brassLight;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.font = '700 14px "Cascadia Code", Consolas, monospace';
+        ctx.fillStyle = COLORS.parchment;
+        ctx.textBaseline = "middle";
+        ctx.fillText(`DECL ${sign}`, compass.x, compass.y - compass.radius - 90);
+      }
 
       // Cream & navy bearing plaque beneath the compass
       const py = compass.y + compass.radius + 58;
